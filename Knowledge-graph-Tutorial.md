@@ -43,7 +43,8 @@ NosoGraph ships `assets/nosograph_cypher_templates.csv` — a saved-queries file
 
 ## 4. Create constraints (run once)
 
-From the **SETUP** folder, run **Create Constraints** before loading any data. It enforces uniqueness and makes the `MERGE`-based loads fast and idempotent. It creates uniqueness/node-key constraints for: `Ward`, `Patient`, `Admission`, `Specimen`, `Sample`, `LabResult`, `Antibiotic`, `Organism`, `ReferenceGenome`, `Assembly`, `BioDataFile`, `Contig`, `Feature`, `SequencingRun`, `VariantCallingRun`, and `Variant`.
+From the **SETUP** folder, run **Create Constraints** before loading any data. It enforces uniqueness and makes the `MERGE`-based loads fast and idempotent. It creates uniqueness/node-key constraints for: `Ward`, `Patient`, `Admission`, `Specimen`, `Sample`, `LabResult`, `Antibiotic`, `Organism`, `ReferenceGenome`, `Assembly`, `BioDataFile`, `Contig`, `Feature`, `SequencingRun`, `VariantCallingRun`, `Variant`, and `TaxonomicClassification`
+(the last is the metagenomics public extension, keyed on `process_run_id`).
 
 Verify:
 
@@ -112,8 +113,13 @@ Open the **LOAD DATA** queries in sequence. Steps **01–09** load the clinical/
 | 14 | BioDataFile FASTQ | `BioDataFile` | `(Assembly)-[:ASSEMBLED_FROM]->(BioDataFile)` |
 | 15 | Contigs (pipeline) | `Contig` | `(BioDataFile)-[:HAS_CONTIG]->(Contig)` |
 | 16 | Variants & Features (Snippy) | `Variant`, `Feature`, `VariantCallingRun` | `(VariantCallingRun)-[:CALLED]->(Variant)-[:AFFECTS]->(Feature)`; `(ReferenceGenome)-[:HAS_FEATURE]->(Feature)` |
+| 17 | Taxonomic Classification (metagenomics) | `TaxonomicClassification` | `(Sample)-[:CLASSIFIED_IN]->(:ProcessRun:TaxonomicClassification)` |
+| 18 | BioDataFile FASTQ (metagenomics) | `BioDataFile` | `(TaxonomicClassification)-[:CLASSIFIED_FROM]->(BioDataFile)` |
+| 19 | Taxa identified (metagenomics) | `Organism` | `(TaxonomicClassification)-[:IDENTIFIED {read_count, abundance, rank}]->(Organism)` |
 
 > Step 11 is what stitches the genomic data onto the clinical backbone: it connects the pipeline's `Sample` to the clinical `Specimen` (so `Sample.sample_id` must match a `specimen_id` mapping in your `Samples.csv`). In the bundled example, `BAC_S001` → `SP003`.
+
+> **Metagenomics (steps 17–19)** apply only to samples run through the `metagenomics` pipeline. They load the per-sample `kg/` CSVs (`taxonomic_classification.csv`, `meta_reads.csv`, `taxa.csv`) — replace `<sample_id>` in the `file:///` paths as usual. The `:TaxonomicClassification` ProcessRun subtype is a **public NosoGraph extension** (not in the core lib schema), built on the generic `ProcessRun` pattern and keyed on `process_run_id`. Organisms are MERGE'd by `taxid`, so a pathogen identified here links to the same `Organism` nodes as the clinical/reference data. Step 18's row is header-only when the run had no `--long_reads`.
 
 ---
 
@@ -169,7 +175,19 @@ RETURN f.locus_tag AS gene, count(v) AS variants,
 ORDER BY variants DESC;
 ```
 
-### 7.6 Schema visualization
+### 7.6 Pathogens detected per sample (metagenomics)
+
+Species-level taxa identified per sample by the metagenomics classification (rank `S`), ranked by abundance:
+
+```cypher
+MATCH (s:Sample)-[:CLASSIFIED_IN]->(:TaxonomicClassification)-[i:IDENTIFIED]->(o:Organism)
+WHERE i.rank = 'S'
+RETURN s.sample_id AS sample, o.sciname AS organism, o.taxid AS taxid,
+       i.read_count AS reads, i.abundance AS abundance
+ORDER BY sample, i.abundance DESC;
+```
+
+### 7.7 Schema visualization
 
 ```cypher
 CALL db.schema.visualization();
@@ -211,7 +229,12 @@ flowchart TD
     VariantCallingRun -->|CALLED| Variant
     Variant -->|AFFECTS| Feature
     Variant -->|AGAINST| ReferenceGenome
+    Sample -->|CLASSIFIED_IN| TaxonomicClassification
+    TaxonomicClassification -->|CLASSIFIED_FROM| BioDataFile
+    TaxonomicClassification -->|IDENTIFIED| Organism
 ```
+
+> `TaxonomicClassification` (a `:ProcessRun` subtype) and its `CLASSIFIED_IN` / `CLASSIFIED_FROM` / `IDENTIFIED` edges are the metagenomics **public extension** — present only when the `metagenomics` pipeline has been loaded.
 
 ### Node properties reference
 
@@ -232,6 +255,7 @@ flowchart TD
 | `Contig` | `contig_id` | `length`, `coverage`, `sequence_hash` |
 | `Feature` | `locus_tag` | `feature_type`, `biotype` |
 | `Variant` | `(REF_ACC, hgvs_p)` | `POS`, `REF`, `ALT`, `EFFECT`, `IMPACT` |
+| `TaxonomicClassification` | `process_run_id` | `process`, `tool`, `classified_reads`, `unclassified_reads` (metagenomics extension) |
 
 ---
 

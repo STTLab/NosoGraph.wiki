@@ -181,19 +181,47 @@ nextflow run main.nf \
     --threads     32
 ```
 
+### Option C — Metagenomics (pathogen identification)
+
+A separate pipeline (`--pipeline metagenomics`) classifies long reads against a pre-built
+Kraken2 database and exports a high-level, pathogen-ID knowledge graph — in a **single**
+Nextflow run. The vendored `kraken2-classify` module (`modules/vendor/kraken2-classify/`)
+produces the Kraken2 report; `META_KG_EXPORT` turns it into the `kg/` CSVs.
+
+```bash
+nextflow run main.nf \
+    --pipeline    metagenomics \
+    --sample_id   META_S001 \
+    --long_reads  /data/reads/META_S001_long.fastq.gz \
+    --kraken2_db  /data/k2_standard \
+    --outdir      results \
+    --threads     16
+```
+
+`--kraken2_db` must point at a Kraken2 DB directory containing `hash.k2d`, `opts.k2d`, and
+`taxo.k2d`. Kraken2 loads the whole DB into RAM, so size the request to the DB (`--kraken2_mem`,
+default `64 GB`; raise for the full Standard DB). Outputs land in `results/META_S001/`:
+`kraken2/META_S001.kraken2.report.txt` plus `kg/` (`taxonomic_classification.csv`,
+`meta_reads.csv`, `taxa.csv`). Only species (rank `S`) and genus (`G`) rows are kept. See the
+**[Knowledge graph Tutorial](Knowledge-graph-Tutorial)** for loading the taxonomic-classification
+subgraph (LOAD DATA steps 17–19 and the *Pathogens detected per sample* query).
+
 ### Parameters
 
 | Parameter | Description | Default |
 |---|---|---|
+| `--pipeline` | `bacterial-assembly`, `autocycler`, or `metagenomics` | `bacterial-assembly` |
 | `--sample_id` | Sample identifier; scopes outputs and namespaces contig IDs | **required** |
 | `--long_reads` | Long-read FASTQ (gzipped or plain) | **required** |
-| `--assembler` | `canu` or `flye` | **required** |
+| `--assembler` | `canu` or `flye` (bacterial-assembly only) | **required** |
 | `--tech` | `nanopore`, `nanopore-hq`, or `pacbio` | **required** |
 | `--read1` / `--read2` | Paired short reads (required when `--pilon_iter > 0`) | — |
 | `--genome_size` | e.g. `5.5m`, `2.6g` (required for Canu) | — |
 | `--racon_iter` | Racon polishing iterations | `1` |
 | `--pilon_iter` | Pilon polishing iterations (0 = skip Pilon + CheckM2) | `1` |
 | `--checkm2_db` | Path to `uniref100.KO.1.dmnd` | — |
+| `--kraken2_db` | Kraken2 DB dir with `hash.k2d`/`opts.k2d`/`taxo.k2d` (metagenomics only) | — |
+| `--kraken2_mem` | Memory request for Kraken2 (≈ DB size) | `64 GB` |
 | `--outdir` | Output directory | `results` |
 | `--threads` | Threads per process | `1` |
 | `--queue` | SLURM partition (`-profile slurm` only) | — |
@@ -231,6 +259,19 @@ Default per-process resource requests (override in `modules/vendor/bacterial-ass
 | CheckM2 | `--threads` | 32 GB | 12 h |
 
 Failed processes retry once on common HPC kill signals (OOM 137, timeout 140/143, segfault 139).
+
+### Containers (Singularity / Apptainer)
+
+NosoGraph is **conda-first**: tool environments are resolved with conda/micromamba on the
+compute nodes (see Step 3), and each process declares only a `conda` directive — there are no
+`container` directives. On a cluster where micromamba is available, the `slurm` profile plus
+conda envs already cover scheduling and reproducibility, so **no container runtime is required**.
+
+There is intentionally **no Singularity profile** at present. If a future cluster is air-gapped,
+loses conda channels, or mandates containers, the planned path is to build `.sif` images from the
+existing `conda/*.yaml` recipes via [Seqera Wave](https://www.nextflow.io/docs/latest/wave.html)
+(`wave.enabled` + `singularity.enabled`), which reuses the conda recipes with the least
+duplication. This is a documented future option, not a current dependency.
 
 ### Resume after interruption
 
