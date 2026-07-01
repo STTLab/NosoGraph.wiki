@@ -202,9 +202,14 @@ nextflow run main.nf \
 `taxo.k2d`. Kraken2 loads the whole DB into RAM, so size the request to the DB (`--kraken2_mem`,
 default `64 GB`; raise for the full Standard DB). Outputs land in `results/META_S001/`:
 `kraken2/META_S001.kraken2.report.txt` plus `kg/` (`taxonomic_classification.csv`,
-`meta_reads.csv`, `taxa.csv`). Only species (rank `S`) and genus (`G`) rows are kept. See the
+`meta_reads.csv`). Only species (rank `S`) and genus (`G`) rows are kept, and they are carried
+as a `taxa_json` QC blob on the `TaxonomicClassification` node — **not** as `Organism` nodes,
+because Kraken2 output is an untrusted per-run classification and isn't meant to be traversed in
+the graph. The blob is sorted by abundance and pre-filtered by an adaptive z-score bucket:
+low-abundance taxa (z below `--kraken2_z_min`, default `-1.0`) fold into a single `"Other"` row;
+filtering is skipped when there are fewer than `--kraken2_min_taxa` (default `3`) taxa. See the
 **[Knowledge graph Tutorial](Knowledge-graph-Tutorial)** for loading the taxonomic-classification
-subgraph (LOAD DATA steps 17–19 and the *Pathogens detected per sample* query).
+subgraph (LOAD DATA steps 17–18 and the *Pathogens detected per sample* query).
 
 ### Parameters
 
@@ -222,6 +227,8 @@ subgraph (LOAD DATA steps 17–19 and the *Pathogens detected per sample* query)
 | `--checkm2_db` | Path to `uniref100.KO.1.dmnd` | — |
 | `--kraken2_db` | Kraken2 DB dir with `hash.k2d`/`opts.k2d`/`taxo.k2d` (metagenomics only) | — |
 | `--kraken2_mem` | Memory request for Kraken2 (≈ DB size) | `64 GB` |
+| `--kraken2_z_min` | `taxa_json` z-score cutoff; taxa below fold into an `"Other"` bucket (metagenomics only) | `-1.0` |
+| `--kraken2_min_taxa` | Keep all taxa (no bucketing) below this count (metagenomics only) | `3` |
 | `--outdir` | Output directory | `results` |
 | `--threads` | Threads per process | `1` |
 | `--queue` | SLURM partition (`-profile slurm` only) | — |

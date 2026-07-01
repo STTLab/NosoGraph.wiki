@@ -113,13 +113,12 @@ Open the **LOAD DATA** queries in sequence. Steps **01–09** load the clinical/
 | 14 | BioDataFile FASTQ | `BioDataFile` | `(Assembly)-[:ASSEMBLED_FROM]->(BioDataFile)` |
 | 15 | Contigs (pipeline) | `Contig` | `(BioDataFile)-[:HAS_CONTIG]->(Contig)` |
 | 16 | Variants & Features (Snippy) | `Variant`, `Feature`, `VariantCallingRun` | `(VariantCallingRun)-[:CALLED]->(Variant)-[:AFFECTS]->(Feature)`; `(ReferenceGenome)-[:HAS_FEATURE]->(Feature)` |
-| 17 | Taxonomic Classification (metagenomics) | `TaxonomicClassification` | `(Sample)-[:CLASSIFIED_IN]->(:ProcessRun:TaxonomicClassification)` |
+| 17 | Taxonomic Classification (metagenomics) | `TaxonomicClassification` | `(Sample)-[:CLASSIFIED_IN]->(:ProcessRun:TaxonomicClassification)` (taxa in `tc.taxa_json`) |
 | 18 | BioDataFile FASTQ (metagenomics) | `BioDataFile` | `(TaxonomicClassification)-[:CLASSIFIED_FROM]->(BioDataFile)` |
-| 19 | Taxa identified (metagenomics) | `Organism` | `(TaxonomicClassification)-[:IDENTIFIED {read_count, abundance, rank}]->(Organism)` |
 
 > Step 11 is what stitches the genomic data onto the clinical backbone: it connects the pipeline's `Sample` to the clinical `Specimen` (so `Sample.sample_id` must match a `specimen_id` mapping in your `Samples.csv`). In the bundled example, `BAC_S001` → `SP003`.
 
-> **Metagenomics (steps 17–19)** apply only to samples run through the `metagenomics` pipeline. They load the per-sample `kg/` CSVs (`taxonomic_classification.csv`, `meta_reads.csv`, `taxa.csv`) — replace `<sample_id>` in the `file:///` paths as usual. The `:TaxonomicClassification` ProcessRun subtype is a **public NosoGraph extension** (not in the core lib schema), built on the generic `ProcessRun` pattern and keyed on `process_run_id`. Organisms are MERGE'd by `taxid`, so a pathogen identified here links to the same `Organism` nodes as the clinical/reference data. Step 18's row is header-only when the run had no `--long_reads`.
+> **Metagenomics (steps 17–18)** apply only to samples run through the `metagenomics` pipeline. They load the per-sample `kg/` CSVs (`taxonomic_classification.csv`, `meta_reads.csv`) — replace `<sample_id>` in the `file:///` paths as usual. The `:TaxonomicClassification` ProcessRun subtype is a **public NosoGraph extension** (not in the core lib schema), built on the generic `ProcessRun` pattern and keyed on `process_run_id`. The identified taxa are **not** modelled as `Organism` nodes — Kraken2 output is an untrusted, per-run classification (produced before the curated DB is built) and isn't a graph query target, so it would pollute the curated `Organism` vocabulary. Instead they are stored as a single JSON-string property `taxa_json` on the `TaxonomicClassification` node (sorted by abundance, with an adaptive z-score `"Other"` bucket); unpack it with `apoc.convert.fromJsonList`. Step 18's row is header-only when the run had no `--long_reads`.
 
 ---
 
@@ -177,14 +176,17 @@ ORDER BY variants DESC;
 
 ### 7.6 Pathogens detected per sample (metagenomics)
 
-Species-level taxa identified per sample by the metagenomics classification (rank `S`), ranked by abundance:
+A read-set QC glance: unpack each sample's `taxa_json` blob (species `S` + genus `G`, plus an
+`"Other"` bucket) into rows, ranked by abundance. This needs the [APOC](https://neo4j.com/labs/apoc/)
+plugin (bundled with Neo4j Desktop):
 
 ```cypher
-MATCH (s:Sample)-[:CLASSIFIED_IN]->(:TaxonomicClassification)-[i:IDENTIFIED]->(o:Organism)
-WHERE i.rank = 'S'
-RETURN s.sample_id AS sample, o.sciname AS organism, o.taxid AS taxid,
-       i.read_count AS reads, i.abundance AS abundance
-ORDER BY sample, i.abundance DESC;
+MATCH (s:Sample)-[:CLASSIFIED_IN]->(tc:TaxonomicClassification)
+WHERE tc.taxa_json IS NOT NULL AND tc.taxa_json <> ''
+UNWIND apoc.convert.fromJsonList(tc.taxa_json) AS taxon
+RETURN s.sample_id AS sample, taxon.sciname AS organism, taxon.taxid AS taxid,
+       taxon.rank AS rank, taxon.read_count AS reads, taxon.abundance AS abundance
+ORDER BY sample, abundance DESC;
 ```
 
 ### 7.7 Schema visualization
@@ -231,10 +233,9 @@ flowchart TD
     Variant -->|AGAINST| ReferenceGenome
     Sample -->|CLASSIFIED_IN| TaxonomicClassification
     TaxonomicClassification -->|CLASSIFIED_FROM| BioDataFile
-    TaxonomicClassification -->|IDENTIFIED| Organism
 ```
 
-> `TaxonomicClassification` (a `:ProcessRun` subtype) and its `CLASSIFIED_IN` / `CLASSIFIED_FROM` / `IDENTIFIED` edges are the metagenomics **public extension** — present only when the `metagenomics` pipeline has been loaded.
+> `TaxonomicClassification` (a `:ProcessRun` subtype) and its `CLASSIFIED_IN` / `CLASSIFIED_FROM` edges are the metagenomics **public extension** — present only when the `metagenomics` pipeline has been loaded. The identified taxa are carried as a `taxa_json` property on the node (not as `Organism` nodes), so there is no `IDENTIFIED` edge.
 
 ### Node properties reference
 
@@ -255,7 +256,7 @@ flowchart TD
 | `Contig` | `contig_id` | `length`, `coverage`, `sequence_hash` |
 | `Feature` | `locus_tag` | `feature_type`, `biotype` |
 | `Variant` | `(REF_ACC, hgvs_p)` | `POS`, `REF`, `ALT`, `EFFECT`, `IMPACT` |
-| `TaxonomicClassification` | `process_run_id` | `process`, `tool`, `classified_reads`, `unclassified_reads` (metagenomics extension) |
+| `TaxonomicClassification` | `process_run_id` | `process`, `tool`, `classified_reads`, `unclassified_reads`, `taxa_json` (metagenomics extension) |
 
 ---
 
