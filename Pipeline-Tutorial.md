@@ -6,28 +6,22 @@ This page walks through a complete first-time setup on a fresh Linux machine, fr
 
 ## 1. Install Java (OpenJDK)
 
-Nextflow requires Java 11 or later. OpenJDK 21 (LTS) is recommended.
+Nextflow requires Java 17 or later. Install via [sdkman](https://sdkman.io/) is recommended.
 
 ### Ubuntu / Debian
 
 ```bash
-sudo apt update
-sudo apt install -y openjdk-21-jdk
-```
+curl -s "https://get.sdkman.io" | bash
 
-### macOS
+source "$USER/.sdkman/bin/sdkman-init.sh"
 
-```bash
-brew install openjdk@21
-echo 'export PATH="/opt/homebrew/opt/openjdk@21/bin:$PATH"' >> ~/.zshrc
-source ~/.zshrc
+sdk install java
 ```
 
 ### Verify
 
 ```bash
 java -version
-# Expected: openjdk version "21.x.x" ...
 ```
 
 ---
