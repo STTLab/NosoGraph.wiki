@@ -32,9 +32,9 @@ Nextflow is a single self-contained launcher script. No root required.
 
 ```bash
 curl -s https://get.nextflow.io | bash
-sudo mv nextflow /usr/local/bin/      # or ~/bin
+mv nextflow $HOME/.local/bin/
 nextflow -version
-# Expected: nextflow version 24.x.x ...
+# Expected: nextflow version 26.x.x ...
 ```
 
 > **Minimum version:** NosoGraph requires Nextflow ≥ 23.04. If `nextflow -version` shows an older release, run `nextflow self-update`.
