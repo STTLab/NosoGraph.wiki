@@ -26,7 +26,7 @@ flowchart TD
 
     PILON --> KG["kg_export.py<br/>Neo4j CSVs"]
     CHECKM2 --> KG
-    ASM -. assembly_info.txt .-> KG
+    ASM -.- assembly_info.txt .-> KG
 
     KG --> CSVS[("kg/ CSVs:<br/>sample, assembly,<br/>biodata_files, contigs")]
 

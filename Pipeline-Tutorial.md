@@ -8,28 +8,22 @@ This page walks through a complete first-time setup on a fresh Linux machine, fr
 
 ## 1. Install Java (OpenJDK)
 
-Nextflow requires Java 11 or later. OpenJDK 21 (LTS) is recommended.
+Nextflow requires Java 17 or later. Install via [sdkman](https://sdkman.io/) is recommended.
 
 ### Ubuntu / Debian
 
 ```bash
-sudo apt update
-sudo apt install -y openjdk-21-jdk
-```
+curl -s "https://get.sdkman.io" | bash
 
-### macOS
+source "$USER/.sdkman/bin/sdkman-init.sh"
 
-```bash
-brew install openjdk@21
-echo 'export PATH="/opt/homebrew/opt/openjdk@21/bin:$PATH"' >> ~/.zshrc
-source ~/.zshrc
+sdk install java
 ```
 
 ### Verify
 
 ```bash
 java -version
-# Expected: openjdk version "21.x.x" ...
 ```
 
 ---
@@ -40,9 +34,9 @@ Nextflow is a single self-contained launcher script. No root required.
 
 ```bash
 curl -s https://get.nextflow.io | bash
-sudo mv nextflow /usr/local/bin/      # or ~/bin
+mv nextflow $HOME/.local/bin/
 nextflow -version
-# Expected: nextflow version 24.x.x ...
+# Expected: nextflow version 26.x.x ...
 ```
 
 > **Minimum version:** NosoGraph requires Nextflow ≥ 23.04. If `nextflow -version` shows an older release, run `nextflow self-update`.
@@ -131,13 +125,11 @@ Pass that file path to `--checkm2_db`.
 
 ## 7. Prepare your sample
 
-For this tutorial we use a *Klebsiella pneumoniae* isolate (matching the bundled example clinical data, NCBI taxid 573). Place your reads somewhere readable:
-
 ```
-/data/reads/
-├── BAC_S001_long.fastq.gz      # Oxford Nanopore long reads
-├── BAC_S001_R1.fastq.gz        # Illumina short reads R1 (for hybrid polishing)
-└── BAC_S001_R2.fastq.gz        # Illumina short reads R2
+path/to/data/reads/
+├── sample_1_long.fastq.gz      # Oxford Nanopore long reads
+├── sample_1_R1.fastq.gz        # Illumina short reads R1 (for hybrid polishing)
+└── sample_1_R2.fastq.gz        # Illumina short reads R2
 ```
 
 Use a `sample_id` that matches the `Samples.csv` you will load into the graph — here `BAC_S001`, which the bundled `example/csv/Samples.csv` already links to specimen `SP003`. The `sample_id` both scopes outputs to `<outdir>/BAC_S001/` and namespaces contig IDs as `BAC_S001:contig_1`, `BAC_S001:contig_2`, … so they stay globally unique across samples.
@@ -152,10 +144,10 @@ Highest-quality consensus: Flye assembly, Racon long-read polishing, then Pilon 
 
 ```bash
 nextflow run main.nf \
-    --sample_id   BAC_S001 \
-    --long_reads  /data/reads/BAC_S001_long.fastq.gz \
-    --read1       /data/reads/BAC_S001_R1.fastq.gz \
-    --read2       /data/reads/BAC_S001_R2.fastq.gz \
+    --sample_id   sample_1 \
+    --long_reads  path/to/data/reads/sample_1_long.fastq.gz \
+    --read1       path/to/data/reads/sample_1_R1.fastq.gz \
+    --read2       path/to/data/reads/sample_1_R2.fastq.gz \
     --assembler   flye \
     --tech        nanopore \
     --outdir      results \
@@ -173,8 +165,8 @@ No short reads, so Pilon and CheckM2 are skipped (`--pilon_iter 0`). Canu requir
 
 ```bash
 nextflow run main.nf \
-    --sample_id   BAC_S001 \
-    --long_reads  /data/reads/BAC_S001_long.fastq.gz \
+    --sample_id   sample_1 \
+    --long_reads  path/to/data/reads/sample_1_long.fastq.gz \
     --assembler   canu \
     --tech        nanopore \
     --genome_size 5.5m \
@@ -193,8 +185,8 @@ produces the Kraken2 report; `META_KG_EXPORT` turns it into the `kg/` CSVs.
 ```bash
 nextflow run main.nf \
     --pipeline    kraken2-classify \
-    --sample_id   META_S001 \
-    --long_reads  /data/reads/META_S001_long.fastq.gz \
+    --sample_id   sample_1 \
+    --long_reads  path/to/data/reads/sample_1_long.fastq.gz \
     --kraken2_db  /data/k2_standard \
     --outdir      results \
     --threads     16
@@ -202,8 +194,8 @@ nextflow run main.nf \
 
 `--kraken2_db` must point at a Kraken2 DB directory containing `hash.k2d`, `opts.k2d`, and
 `taxo.k2d`. Kraken2 loads the whole DB into RAM, so size the request to the DB (`--kraken2_mem`,
-default `64 GB`; raise for the full Standard DB). Outputs land in `results/META_S001/`:
-`kraken2/META_S001.kraken2.report.txt` plus `kg/` (`taxonomic_classification.csv`,
+default `64 GB`; raise for the full Standard DB). Outputs land in `results/sample_1/`:
+`kraken2/sample_1.kraken2.report.txt` plus `kg/` (`taxonomic_classification.csv`,
 `meta_reads.csv`). Only species (rank `S`) and genus (`G`) rows are kept, and they are carried
 as a `taxa_json` QC blob on the `TaxonomicClassification` node — **not** as `Organism` nodes,
 because Kraken2 output is an untrusted per-run classification and isn't meant to be traversed in
