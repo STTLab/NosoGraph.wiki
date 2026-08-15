@@ -46,7 +46,7 @@ NosoGraph ships `assets/nosograph_cypher_templates.csv` — a saved-queries file
 ## 4. Create constraints (run once)
 
 From the **SETUP** folder, run **Create Constraints** before loading any data. It enforces uniqueness and makes the `MERGE`-based loads fast and idempotent. It creates uniqueness/node-key constraints for: `Ward`, `Patient`, `Admission`, `Specimen`, `Sample`, `LabResult`, `Antibiotic`, `Organism`, `ReferenceGenome`, `Assembly`, `BioDataFile`, `Contig`, `Feature`, `SequencingRun`, `VariantCallingRun`, `Variant`, and `TaxonomicClassification`
-(the last is the metagenomics public extension, keyed on `process_run_id`).
+(the last is the kraken2-classify extension, keyed on `process_run_id`).
 
 Verify:
 
@@ -115,12 +115,12 @@ Open the **LOAD DATA** queries in sequence. Steps **01–09** load the clinical/
 | 14 | BioDataFile FASTQ | `BioDataFile` | `(Assembly)-[:ASSEMBLED_FROM]->(BioDataFile)` |
 | 15 | Contigs (pipeline) | `Contig` | `(BioDataFile)-[:HAS_CONTIG]->(Contig)` |
 | 16 | Variants & Features (Snippy) | `Variant`, `Feature`, `VariantCallingRun` | `(VariantCallingRun)-[:CALLED]->(Variant)-[:AFFECTS]->(Feature)`; `(ReferenceGenome)-[:HAS_FEATURE]->(Feature)` |
-| 17 | Taxonomic Classification (metagenomics) | `TaxonomicClassification` | `(Sample)-[:CLASSIFIED_IN]->(:ProcessRun:TaxonomicClassification)` (taxa in `tc.taxa_json`) |
-| 18 | BioDataFile FASTQ (metagenomics) | `BioDataFile` | `(TaxonomicClassification)-[:CLASSIFIED_FROM]->(BioDataFile)` |
+| 17 | Taxonomic Classification (kraken2-classify) | `TaxonomicClassification` | `(Sample)-[:CLASSIFIED_IN]->(:ProcessRun:TaxonomicClassification)` (taxa in `tc.taxa_json`) |
+| 18 | BioDataFile FASTQ (kraken2-classify) | `BioDataFile` | `(TaxonomicClassification)-[:CLASSIFIED_FROM]->(BioDataFile)` |
 
 > Step 11 is what stitches the genomic data onto the clinical backbone: it connects the pipeline's `Sample` to the clinical `Specimen` (so `Sample.sample_id` must match a `specimen_id` mapping in your `Samples.csv`). In the bundled example, `BAC_S001` → `SP003`.
 
-> **Metagenomics (steps 17–18)** apply only to samples run through the `kraken2-classify` pipeline. They load the per-sample `kg/` CSVs (`taxonomic_classification.csv`, `meta_reads.csv`) — replace `<sample_id>` in the `file:///` paths as usual. The `:TaxonomicClassification` ProcessRun subtype is a **public NosoGraph extension** (not in the core lib schema), built on the generic `ProcessRun` pattern and keyed on `process_run_id`. The identified taxa are **not** modelled as `Organism` nodes — Kraken2 output is an untrusted, per-run classification (produced before the curated DB is built) and isn't a graph query target, so it would pollute the curated `Organism` vocabulary. Instead they are stored as a single JSON-string property `taxa_json` on the `TaxonomicClassification` node (sorted by abundance, with an adaptive z-score `"Other"` bucket); unpack it with `apoc.convert.fromJsonList`. Step 18's row is header-only when the run had no `--long_reads`.
+> **kraken2-classify (steps 17–18)** apply only to samples run through the `kraken2-classify` pipeline. They load the per-sample `kg/` CSVs (`taxonomic_classification.csv`, `meta_reads.csv`) — replace `<sample_id>` in the `file:///` paths as usual. The `:TaxonomicClassification` ProcessRun subtype is a **public NosoGraph extension** (not in the core lib schema), built on the generic `ProcessRun` pattern and keyed on `process_run_id`. The identified taxa are **not** modelled as `Organism` nodes — Kraken2 output is an untrusted, per-run classification (produced before the curated DB is built) and isn't a graph query target, so it would pollute the curated `Organism` vocabulary. Instead they are stored as a single JSON-string property `taxa_json` on the `TaxonomicClassification` node (sorted by abundance, with an adaptive z-score `"Other"` bucket); unpack it with `apoc.convert.fromJsonList`. Step 18's row is header-only when the run had no `--long_reads`.
 
 ---
 
@@ -176,7 +176,7 @@ RETURN f.locus_tag AS gene, count(v) AS variants,
 ORDER BY variants DESC;
 ```
 
-### 7.6 Pathogens detected per sample (metagenomics)
+### 7.6 Pathogens detected per sample (kraken2-classify)
 
 A read-set QC glance: unpack each sample's `taxa_json` blob (species `S` + genus `G`, plus an
 `"Other"` bucket) into rows, ranked by abundance. This needs the [APOC](https://neo4j.com/labs/apoc/)
@@ -207,7 +207,7 @@ To clear the database during development (removes **all** nodes and relationship
 
 ```cypher
 MATCH (n)
-CALL { WITH n DETACH DELETE n }
+CALL (n) { DETACH DELETE n }
 IN TRANSACTIONS OF 1000 ROWS;
 ```
 
@@ -237,7 +237,7 @@ flowchart TD
     TaxonomicClassification -->|CLASSIFIED_FROM| BioDataFile
 ```
 
-> `TaxonomicClassification` (a `:ProcessRun` subtype) and its `CLASSIFIED_IN` / `CLASSIFIED_FROM` edges are the metagenomics **public extension** — present only when the `kraken2-classify` pipeline has been loaded. The identified taxa are carried as a `taxa_json` property on the node (not as `Organism` nodes), so there is no `IDENTIFIED` edge.
+> `TaxonomicClassification` (a `:ProcessRun` subtype) and its `CLASSIFIED_IN` / `CLASSIFIED_FROM` edges are a **public extension**, present only when the `kraken2-classify` pipeline has been loaded. The identified taxa are carried as a `taxa_json` property on the node (not as `Organism` nodes), so there is no `IDENTIFIED` edge.
 
 ### Node properties reference
 
@@ -258,7 +258,7 @@ flowchart TD
 | `Contig` | `contig_id` | `length`, `coverage`, `sequence_hash` |
 | `Feature` | `locus_tag` | `feature_type`, `biotype` |
 | `Variant` | `(REF_ACC, hgvs_p)` | `POS`, `REF`, `ALT`, `EFFECT`, `IMPACT` |
-| `TaxonomicClassification` | `process_run_id` | `process`, `tool`, `classified_reads`, `unclassified_reads`, `taxa_json` (metagenomics extension) |
+| `TaxonomicClassification` | `process_run_id` | `process`, `tool`, `classified_reads`, `unclassified_reads`, `taxa_json` (kraken2-classify extension) |
 
 ---
 
