@@ -1,3 +1,5 @@
+> **Applies to:** NosoGraph **v0.3.x** (current: `0.3.0-rc.1`). See the **[Changelog](Changelog)** for a per-version summary of what changed.
+
 NosoGraph is a graph data model — plus a thin Nextflow assembly pipeline and a set of Neo4j Cypher templates — for integrating **clinical, microbiological, and genomic** data in a single queryable knowledge graph. It is aimed at hospital-associated (nosocomial) infection surveillance, antimicrobial resistance (AMR), and genomic epidemiology.
 
 NosoGraph consists of two parts:
@@ -92,5 +94,6 @@ Variants and features (`Variant`, `Feature`) are loaded separately from a varian
 
 - **[Pipeline Tutorial](Pipeline-Tutorial)** — install prerequisites and run the assembly pipeline on a sample, from FASTQ to `kg/` CSVs.
 - **[Knowledge graph Tutorial](Knowledge-graph-Tutorial)** — install Neo4j Desktop, load the clinical CSVs and per-sample `kg/` bundles, and run surveillance queries.
+- **[Changelog](Changelog)** — a per-version summary table of what changed in each NosoGraph release.
 
 > **Disclaimer:** This project is not affiliated with, endorsed by, or sponsored by Neo4j, Inc. "Neo4j" and related trademarks are the property of Neo4j, Inc.

@@ -1,3 +1,5 @@
+> **Applies to:** NosoGraph **v0.3.x** (current: `0.3.0-rc.1`). See the **[Changelog](Changelog)** for what changed in each version.
+
 This page covers installing Neo4j Desktop, creating a NosoGraph database, loading both the **hand-authored clinical CSVs** and the **per-sample `kg/` CSVs** produced by the pipeline, and running surveillance queries that span clinical, microbiology, and genomic data.
 
 NosoGraph ships **no programmatic loader** — by design, import is a transparent, auditable Neo4j Browser workflow. The only loader artefact is the saved-queries file `assets/nosograph_cypher_templates.csv`.
@@ -118,7 +120,7 @@ Open the **LOAD DATA** queries in sequence. Steps **01–09** load the clinical/
 
 > Step 11 is what stitches the genomic data onto the clinical backbone: it connects the pipeline's `Sample` to the clinical `Specimen` (so `Sample.sample_id` must match a `specimen_id` mapping in your `Samples.csv`). In the bundled example, `BAC_S001` → `SP003`.
 
-> **Metagenomics (steps 17–18)** apply only to samples run through the `metagenomics` pipeline. They load the per-sample `kg/` CSVs (`taxonomic_classification.csv`, `meta_reads.csv`) — replace `<sample_id>` in the `file:///` paths as usual. The `:TaxonomicClassification` ProcessRun subtype is a **public NosoGraph extension** (not in the core lib schema), built on the generic `ProcessRun` pattern and keyed on `process_run_id`. The identified taxa are **not** modelled as `Organism` nodes — Kraken2 output is an untrusted, per-run classification (produced before the curated DB is built) and isn't a graph query target, so it would pollute the curated `Organism` vocabulary. Instead they are stored as a single JSON-string property `taxa_json` on the `TaxonomicClassification` node (sorted by abundance, with an adaptive z-score `"Other"` bucket); unpack it with `apoc.convert.fromJsonList`. Step 18's row is header-only when the run had no `--long_reads`.
+> **Metagenomics (steps 17–18)** apply only to samples run through the `kraken2-classify` pipeline. They load the per-sample `kg/` CSVs (`taxonomic_classification.csv`, `meta_reads.csv`) — replace `<sample_id>` in the `file:///` paths as usual. The `:TaxonomicClassification` ProcessRun subtype is a **public NosoGraph extension** (not in the core lib schema), built on the generic `ProcessRun` pattern and keyed on `process_run_id`. The identified taxa are **not** modelled as `Organism` nodes — Kraken2 output is an untrusted, per-run classification (produced before the curated DB is built) and isn't a graph query target, so it would pollute the curated `Organism` vocabulary. Instead they are stored as a single JSON-string property `taxa_json` on the `TaxonomicClassification` node (sorted by abundance, with an adaptive z-score `"Other"` bucket); unpack it with `apoc.convert.fromJsonList`. Step 18's row is header-only when the run had no `--long_reads`.
 
 ---
 
@@ -235,7 +237,7 @@ flowchart TD
     TaxonomicClassification -->|CLASSIFIED_FROM| BioDataFile
 ```
 
-> `TaxonomicClassification` (a `:ProcessRun` subtype) and its `CLASSIFIED_IN` / `CLASSIFIED_FROM` edges are the metagenomics **public extension** — present only when the `metagenomics` pipeline has been loaded. The identified taxa are carried as a `taxa_json` property on the node (not as `Organism` nodes), so there is no `IDENTIFIED` edge.
+> `TaxonomicClassification` (a `:ProcessRun` subtype) and its `CLASSIFIED_IN` / `CLASSIFIED_FROM` edges are the metagenomics **public extension** — present only when the `kraken2-classify` pipeline has been loaded. The identified taxa are carried as a `taxa_json` property on the node (not as `Organism` nodes), so there is no `IDENTIFIED` edge.
 
 ### Node properties reference
 

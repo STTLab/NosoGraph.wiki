@@ -1,3 +1,5 @@
+> **Applies to:** NosoGraph **v0.3.x** (current: `0.3.0-rc.1`). See the **[Changelog](Changelog)** for what changed in each version. Older versions used `--pipeline metagenomics` where this page now shows `--pipeline kraken2-classify`.
+
 This page walks through a complete first-time setup on a fresh Linux machine, from installing prerequisites through running the NosoGraph bacterial-assembly pipeline on a real long-read sample and producing the per-sample `kg/` knowledge-graph CSVs.
 
 **Tested on:** Ubuntu 22.04
@@ -183,14 +185,14 @@ nextflow run main.nf \
 
 ### Option C — Metagenomics (pathogen identification)
 
-A separate pipeline (`--pipeline metagenomics`) classifies long reads against a pre-built
+A separate pipeline (`--pipeline kraken2-classify`) classifies long reads against a pre-built
 Kraken2 database and exports a high-level, pathogen-ID knowledge graph — in a **single**
 Nextflow run. The vendored `kraken2-classify` module (`modules/vendor/kraken2-classify/`)
 produces the Kraken2 report; `META_KG_EXPORT` turns it into the `kg/` CSVs.
 
 ```bash
 nextflow run main.nf \
-    --pipeline    metagenomics \
+    --pipeline    kraken2-classify \
     --sample_id   META_S001 \
     --long_reads  /data/reads/META_S001_long.fastq.gz \
     --kraken2_db  /data/k2_standard \
@@ -215,7 +217,7 @@ subgraph (LOAD DATA steps 17–18 and the *Pathogens detected per sample* query)
 
 | Parameter | Description | Default |
 |---|---|---|
-| `--pipeline` | `bacterial-assembly`, `autocycler`, or `metagenomics` | `bacterial-assembly` |
+| `--pipeline` | `bacterial-assembly`, `autocycler`, or `kraken2-classify` | `bacterial-assembly` |
 | `--sample_id` | Sample identifier; scopes outputs and namespaces contig IDs | **required** |
 | `--long_reads` | Long-read FASTQ (gzipped or plain) | **required** |
 | `--assembler` | `canu` or `flye` (bacterial-assembly only) | **required** |
@@ -225,10 +227,10 @@ subgraph (LOAD DATA steps 17–18 and the *Pathogens detected per sample* query)
 | `--racon_iter` | Racon polishing iterations | `1` |
 | `--pilon_iter` | Pilon polishing iterations (0 = skip Pilon + CheckM2) | `1` |
 | `--checkm2_db` | Path to `uniref100.KO.1.dmnd` | — |
-| `--kraken2_db` | Kraken2 DB dir with `hash.k2d`/`opts.k2d`/`taxo.k2d` (metagenomics only) | — |
+| `--kraken2_db` | Kraken2 DB dir with `hash.k2d`/`opts.k2d`/`taxo.k2d` (kraken2-classify only) | — |
 | `--kraken2_mem` | Memory request for Kraken2 (≈ DB size) | `64 GB` |
-| `--kraken2_z_min` | `taxa_json` z-score cutoff; taxa below fold into an `"Other"` bucket (metagenomics only) | `-1.0` |
-| `--kraken2_min_taxa` | Keep all taxa (no bucketing) below this count (metagenomics only) | `3` |
+| `--kraken2_z_min` | `taxa_json` z-score cutoff; taxa below fold into an `"Other"` bucket (kraken2-classify only) | `-1.0` |
+| `--kraken2_min_taxa` | Keep all taxa (no bucketing) below this count (kraken2-classify only) | `3` |
 | `--outdir` | Output directory | `results` |
 | `--threads` | Threads per process | `1` |
 | `--queue` | SLURM partition (`-profile slurm` only) | — |
