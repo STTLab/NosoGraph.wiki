@@ -115,7 +115,7 @@ Open the **LOAD DATA** queries in sequence. Steps **01–09** load the clinical/
 | 14 | BioDataFile FASTQ | `BioDataFile` | `(Assembly)-[:ASSEMBLED_FROM]->(BioDataFile)` |
 | 15 | Contigs (pipeline) | `Contig` | `(BioDataFile)-[:HAS_CONTIG]->(Contig)` |
 | 16 | Variants & Features (Snippy) | `Variant`, `Feature`, `VariantCallingRun` | `(VariantCallingRun)-[:CALLED]->(Variant)-[:AFFECTS]->(Feature)`; `(ReferenceGenome)-[:HAS_FEATURE]->(Feature)` |
-| 17 | Taxonomic Classification (kraken2-classify) | `TaxonomicClassification` | `(Sample)-[:CLASSIFIED_IN]->(:ProcessRun:TaxonomicClassification)` (taxa in `tc.taxa_json`) |
+| 17 | Taxonomic Classification (kraken2-classify) | `TaxonomicClassification` | `(:ProcessRun:TaxonomicClassification)` (no Sample edge; `tc.sample_id`, taxa in `tc.taxa_json`) |
 | 18 | BioDataFile FASTQ (kraken2-classify) | `BioDataFile` | `(TaxonomicClassification)-[:CLASSIFIED_FROM]->(BioDataFile)` |
 
 > Step 11 is what stitches the genomic data onto the clinical backbone: it connects the pipeline's `Sample` to the clinical `Specimen` (so `Sample.sample_id` must match a `specimen_id` mapping in your `Samples.csv`). In the bundled example, `BAC_S001` → `SP003`.
@@ -183,10 +183,10 @@ A read-set QC glance: unpack each sample's `taxa_json` blob (species `S` + genus
 plugin (bundled with Neo4j Desktop):
 
 ```cypher
-MATCH (s:Sample)-[:CLASSIFIED_IN]->(tc:TaxonomicClassification)
+MATCH (tc:TaxonomicClassification)
 WHERE tc.taxa_json IS NOT NULL AND tc.taxa_json <> ''
 UNWIND apoc.convert.fromJsonList(tc.taxa_json) AS taxon
-RETURN s.sample_id AS sample, taxon.sciname AS organism, taxon.taxid AS taxid,
+RETURN tc.sample_id AS sample, taxon.sciname AS organism, taxon.taxid AS taxid,
        taxon.rank AS rank, taxon.read_count AS reads, taxon.abundance AS abundance
 ORDER BY sample, abundance DESC;
 ```
@@ -233,11 +233,10 @@ flowchart TD
     VariantCallingRun -->|CALLED| Variant
     Variant -->|AFFECTS| Feature
     Variant -->|AGAINST| ReferenceGenome
-    Sample -->|CLASSIFIED_IN| TaxonomicClassification
     TaxonomicClassification -->|CLASSIFIED_FROM| BioDataFile
 ```
 
-> `TaxonomicClassification` (a `:ProcessRun` subtype) and its `CLASSIFIED_IN` / `CLASSIFIED_FROM` edges are a **public extension**, present only when the `kraken2-classify` pipeline has been loaded. The identified taxa are carried as a `taxa_json` property on the node (not as `Organism` nodes), so there is no `IDENTIFIED` edge.
+> `TaxonomicClassification` (a `:ProcessRun` subtype) and its `CLASSIFIED_FROM` edge are present only when the `kraken2-classify` pipeline has been loaded. Like every analysis it hangs off the data file it consumed, never the `Sample` directly; `tc.sample_id` identifies the sample. The identified taxa are carried as a `taxa_json` property on the node (not as `Organism` nodes), so there is no `IDENTIFIED` edge.
 
 ### Node properties reference
 
