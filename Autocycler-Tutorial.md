@@ -60,9 +60,9 @@ flowchart TD
 | 5 | `AUTOCYCLER_CLUSTER` | Groups contigs into clusters, each a putative replicon (chromosome, plasmid). Only clusters that pass QC go on. |
 | 6 | `AUTOCYCLER_TRIM_RESOLVE` | Trims overlaps and resolves a consensus for each cluster, one job per cluster. |
 | 7 | `AUTOCYCLER_COMBINE` | Joins the resolved clusters into the final assembly. |
-| 8 | `QUAST` | Assembly statistics. Always runs; adds read-mapping stats from `--long_reads` and reference stats with `--reference`. |
-| 9 | `QC_CHECKM2` | Completeness and contamination. Only with `--checkm2_db`. |
-| 10 | `BLAST` | Best hit per contig, recorded as `Contig.accession`. Only with `--blast_db`. |
+| 8 | `ASSEMBLY_QC:QUAST` | Assembly statistics. Always runs; adds read-mapping stats from `--long_reads` and reference stats with `--reference`. |
+| 9 | `ASSEMBLY_QC:CHECKM2` | Completeness and contamination. Only with `--checkm2_db`. |
+| 10 | `ASSEMBLY_QC:BLAST` | Best hit per contig, recorded as `Contig.accession`. Only with `--blast_db`. |
 | 11 | `KG_EXPORT` | Writes `<outdir>/<sample_id>/kg/` CSVs, using CheckM2 and BLAST results when they ran. |
 
 Steps 8–10 are the processes of the `assembly-qc-iden` module, the same ones `bacterial-assembly` uses.
@@ -84,7 +84,7 @@ nextflow run main.nf -stub-run -profile test \
     --outdir /tmp/nf_test_autocycler
 ```
 
-Expect `[SUCCESS] completed=20 failed=0` with the defaults: 12 `AUTOCYCLER_ASSEMBLE` jobs (3 assemblers × 4 subsamples), the other Autocycler steps, `QUAST` and `KG_EXPORT`. Add `--checkm2_db x --blast_db y` to see `QC_CHECKM2` and `BLAST` join (22 jobs).
+Expect `[SUCCESS] completed=20 failed=0` with the defaults: 12 `AUTOCYCLER_ASSEMBLE` jobs (3 assemblers × 4 subsamples), the other Autocycler steps, `ASSEMBLY_QC:QUAST` and `KG_EXPORT`. Add `--checkm2_db x --blast_db y` to see `ASSEMBLY_QC:CHECKM2` and `ASSEMBLY_QC:BLAST` join (22 jobs).
 
 ### 2. Real run
 
