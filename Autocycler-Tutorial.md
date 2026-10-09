@@ -12,11 +12,11 @@ It runs Autocycler's [fully automated assembly](https://github.com/rrwick/Autocy
 |---|---|---|
 | Assembly | One assembler (Flye or Canu) | Several assemblers × several subsamples, reconciled into one consensus |
 | Polishing | Racon, optional Pilon (short reads) | None; consensus only |
-| QC | CheckM2 | None |
-| Knowledge-graph export (`kg/`) | Yes | **No** |
+| QC | QUAST + CheckM2 (+ BLAST with `--blast_db`) | QUAST always; CheckM2 with `--checkm2_db`; BLAST with `--blast_db` |
+| Knowledge-graph export (`kg/`) | Yes | Yes (`Assembly.assembler = autocycler`) |
 | Cost | One assembly job | `assemblers × subsamples` assembly jobs (12 by default) |
 
-Use Autocycler when contiguity and structural accuracy matter more than run time, for example closing a chromosome and its plasmids for a reference isolate. For routine surveillance samples that feed the knowledge graph, use `bacterial-assembly`.
+Use Autocycler when contiguity and structural accuracy matter more than run time, for example closing a chromosome and its plasmids for a reference isolate. For routine, high-volume surveillance samples, `bacterial-assembly` is much cheaper.
 
 ---
 
@@ -41,6 +41,14 @@ flowchart TD
     CL --> TR["autocycler trim + resolve<br/>one job per cluster"]
     TR --> CB["autocycler combine"]
     CB --> OUT[("consensus_assembly<br/>.fasta + .gfa")]
+
+    OUT --> QUAST["QUAST<br/>always"]
+    OUT -.-> CM2["CheckM2<br/>with --checkm2_db"]
+    OUT -.-> BLAST["BLAST<br/>with --blast_db"]
+    OUT --> KG["kg_export.py<br/>Neo4j CSVs"]
+    CM2 -.-> KG
+    BLAST -.-> KG
+    KG --> CSVS[("sample_id/kg/<br/>Neo4j CSVs")]
 ```
 
 | Step | Process | What it does |
@@ -52,6 +60,12 @@ flowchart TD
 | 5 | `AUTOCYCLER_CLUSTER` | Groups contigs into clusters, each a putative replicon (chromosome, plasmid). Only clusters that pass QC go on. |
 | 6 | `AUTOCYCLER_TRIM_RESOLVE` | Trims overlaps and resolves a consensus for each cluster, one job per cluster. |
 | 7 | `AUTOCYCLER_COMBINE` | Joins the resolved clusters into the final assembly. |
+| 8 | `QUAST` | Assembly statistics. Always runs; adds read-mapping stats from `--long_reads` and reference stats with `--reference`. |
+| 9 | `QC_CHECKM2` | Completeness and contamination. Only with `--checkm2_db`. |
+| 10 | `BLAST` | Best hit per contig, recorded as `Contig.accession`. Only with `--blast_db`. |
+| 11 | `KG_EXPORT` | Writes `<outdir>/<sample_id>/kg/` CSVs, using CheckM2 and BLAST results when they ran. |
+
+Steps 8–10 are the processes of the `assembly-qc-iden` module, the same ones `bacterial-assembly` uses.
 
 The number of step-6 jobs is only known at run time, because it depends on how many replicons Autocycler finds.
 
@@ -64,27 +78,32 @@ The number of step-6 jobs is only known at run time, because it depends on how m
 ```bash
 nextflow run main.nf -stub-run -profile test \
     --pipeline autocycler \
+    --sample_id S01 \
     --long_reads dummy.fastq.gz \
     --genome_size 5m \
     --outdir /tmp/nf_test_autocycler
 ```
 
-Expect `[SUCCESS] completed=18 failed=0` with the defaults: 12 `AUTOCYCLER_ASSEMBLE` jobs (3 assemblers × 4 subsamples) plus the other steps.
+Expect `[SUCCESS] completed=20 failed=0` with the defaults: 12 `AUTOCYCLER_ASSEMBLE` jobs (3 assemblers × 4 subsamples), the other Autocycler steps, `QUAST` and `KG_EXPORT`. Add `--checkm2_db x --blast_db y` to see `QC_CHECKM2` and `BLAST` join (22 jobs).
 
 ### 2. Real run
 
 ```bash
 nextflow run main.nf -profile micromamba \
     --pipeline    autocycler \
+    --sample_id   BAC_S001 \
     --long_reads  /data/reads/BAC_S001_long.fastq.gz \
     --genome_size 5.5m \
     --threads     16 \
+    --checkm2_db  /data/checkm2_db/CheckM2_database/uniref100.KO.1.dmnd \
     --outdir      results/BAC_S001
 ```
 
+Drop `--checkm2_db` to skip CheckM2; add `--blast_db /data/blast/nt` for per-contig identification.
+
 > **Always pass `--threads`.** NosoGraph's global default is `1`, which makes every assembly job single-threaded.
 
-> **Use one `--outdir` per sample.** This pipeline takes no `--sample_id` and writes to `<outdir>/01_assembly/`, so two samples sharing an `--outdir` overwrite each other. That is also the same folder `bacterial-assembly` writes to.
+> **Use one `--outdir` per sample.** Only the `kg/` bundle is scoped by `--sample_id`; the assembly and QC reports go to `<outdir>/01_assembly/`, `<outdir>/quast_results/` and so on, so two samples sharing an `--outdir` overwrite each other.
 
 ### 3. Try it on the Autocycler demo data
 
@@ -96,7 +115,7 @@ curl -L -o autocycler-demo-dataset.tar \
 tar -xf autocycler-demo-dataset.tar          # -> reads.fastq.gz, truth.fasta
 
 nextflow run main.nf -profile micromamba \
-    --pipeline autocycler --long_reads reads.fastq.gz \
+    --pipeline autocycler --sample_id demo --long_reads reads.fastq.gz \
     --genome_size 242000 --threads 16 --outdir results/autocycler-demo
 ```
 
@@ -109,16 +128,21 @@ The result, `results/autocycler-demo/01_assembly/autocycler_out/consensus_assemb
 | Parameter | Description | Default |
 |---|---|---|
 | `--pipeline` | Set to `autocycler` | `bacterial-assembly` |
+| `--sample_id` | Sample identifier; names the `kg/` bundle and BLAST files, and namespaces contig IDs | **required** |
 | `--long_reads` | Long-read FASTQ (gzipped or plain) | **required** |
 | `--genome_size` | e.g. `5.5m`, `242000`. If unset, it is estimated from the reads (an extra step). | estimated |
 | `--assemblers` | Comma-separated assembler stack; see [Choosing assemblers](#choosing-assemblers) | `flye,miniasm,raven` |
 | `--subsample_count` | Number of read subsamples | `4` |
 | `--threads` | Threads per job | `1` (NosoGraph global) |
 | `--outdir` | Output directory, one per sample | `results` |
+| `--checkm2_db` | CheckM2 database (`uniref100.KO.1.dmnd`); enables CheckM2 | — |
+| `--blast_db` | BLAST nucleotide DB prefix; enables per-contig identification | — |
+| `--reference` | Reference FASTA for QUAST reference-based stats | — |
+| `--tech` | `nanopore` or `pacbio`; only picks QUAST's read-mapping flag | `nanopore` |
 | `--container_registry` / `--container_tag` | Image location for `-profile singularity` | `ghcr.io/minaminii` / `latest` |
 | `--singularity_binds` | Extra Singularity bind flags, e.g. `-B /db` | empty |
 
-`--sample_id`, `--assembler` (singular), `--tech`, `--read1/--read2` and the polishing parameters belong to `bacterial-assembly` and are ignored here.
+`--assembler` (singular), `--read1/--read2` and the polishing parameters belong to `bacterial-assembly` and are ignored here.
 
 ### Example config files
 
@@ -127,7 +151,7 @@ Rather than long command lines, you can keep settings in a config file and pass 
 ```bash
 nextflow run main.nf -profile micromamba \
     -c example/nextflow-config/autocycler-workstation.config \
-    --long_reads /data/reads/BAC_S001.fastq.gz --outdir results/BAC_S001
+    --sample_id BAC_S001 --long_reads /data/reads/BAC_S001.fastq.gz --outdir results/BAC_S001
 ```
 
 Choose the engine with `-profile`, and set a SLURM partition as `process.queue` in the file. Neither `params.engine` nor `params.queue` takes effect from a `-c` file.
@@ -222,18 +246,28 @@ On a machine with limited bandwidth or disk, `-profile micromamba` is the practi
 
 ```
 <outdir>/
-└── 01_assembly/
-    ├── autocycler_out/
-    │   ├── consensus_assembly.fasta   # final consensus assembly
-    │   └── consensus_assembly.gfa     # same, as an assembly graph
-    ├── assemblies/                    # <assembler>_<NN>.fasta, every input assembly
-    └── subsampled_reads/
-        └── subsampled_reads/          # sample_01.fastq … one per subsample
+├── 01_assembly/
+│   ├── autocycler_out/
+│   │   ├── consensus_assembly.fasta   # final consensus assembly
+│   │   └── consensus_assembly.gfa     # same, as an assembly graph
+│   ├── assemblies/                    # <assembler>_<NN>.fasta, every input assembly
+│   └── subsampled_reads/
+│       └── subsampled_reads/          # sample_01.fastq … one per subsample
+├── quast_results/                     # QUAST report (always)
+├── checkm2_results/                   # quality_report.tsv (with --checkm2_db)
+├── blast/                             # <sample_id>.contig_identification.tsv (with --blast_db)
+├── versions/                          # tool versions for each QC step
+└── <sample_id>/
+    └── kg/                            # sample, assembly, biodata_files, contigs CSVs
 ```
 
 The intermediate Autocycler working directory (clusters, trimmed and resolved graphs) stays in Nextflow's `work/` and is not published.
 
-No `kg/` bundle is produced. To bring an Autocycler assembly into the knowledge graph today, it has to be registered by hand.
+The `kg/` bundle loads with the same Cypher templates as a `bacterial-assembly` run; see the [Knowledge graph Tutorial](Knowledge-graph-Tutorial). For Autocycler assemblies:
+- `Assembly.assembler` is `autocycler`; completeness and contamination are filled only when CheckM2 ran.
+- Contigs are named `1`, `2`, … by Autocycler, so their IDs are `<sample_id>:1`, `<sample_id>:2`, ….
+- `Contig.is_circular` comes from Autocycler's `circular=true/false` FASTA header tags. Coverage is left blank, because the pipeline's `autocycler combine` step does not compute read depth.
+- `Contig.accession` is filled only when BLAST ran and found a hit.
 
 ---
 
@@ -259,3 +293,4 @@ Reuse breaks if `work/` is deleted, because subsampling is random and a fresh ru
 | Very slow run | `--threads` left at `1`, or `canu` in the stack | Pass `--threads`; drop `canu` unless you need it. |
 | Singularity pull takes very long or runs out of space | Large `bioinf-autocycler` image | Use `-profile micromamba`, or set `NXF_SINGULARITY_CACHEDIR` to a disk with room and pull once. |
 | Second sample overwrote the first | Shared `--outdir` | Use one `--outdir` per sample. |
+| `Missing required param: --sample_id` | `--sample_id` is required since QC and `kg/` export were added | Add `--sample_id <name>`. |
