@@ -3,8 +3,9 @@ the wiki-side companion to the machine-readable [`CHANGELOG.md`](https://github.
 in the repository — see that file (and the linked GitHub releases) for the full,
 per-commit detail.
 
-> **Prerelease suffixes:** `-demo.N` marks a demo build (mainline + `example/demo-kit/`,
-> cut from a release branch); `-rc.N` marks a release candidate on the mainline.
+> **Prerelease suffixes:** `-demo.N` marks a demo build (the demo-kit ships as a
+> release asset; 0.1–0.2 demo builds carried it on a release branch instead);
+> `-rc.N` marks a release candidate.
 
 ## Version summary
 
@@ -22,6 +23,12 @@ per-commit detail.
   line, a change that breaks the default invocation or the CLI is a **minor**
   bump (e.g. the container-default switch in 0.2.0 and the `--pipeline` rename
   in 0.3.0).
-- The demo release lives on a `vMAJOR.MINOR.x-demo.N` **release branch** (mainline
-  plus `example/demo-kit/`); `main` stays a clean mainline with no demo-kit.
+- Work happens on `feat/…` / `fix/…` branches merged into `develop`; `develop`
+  reaches `main` by pull request. **Tags are cut on `main` only.**
+- The gold demo-kit is attached to the GitHub Release as
+  `nosograph-demo-kit-<tag>.tar.gz` (+ `.sha256`). Releases are immutable, so it
+  must be uploaded while the release is still a draft.
+- Up to 0.2.x the demo-kit lived on a `vMAJOR.MINOR.x-demo.N` release branch and
+  the `-demo.N` tags were cut there, not on `main`. `v0.2.x-demo.1` is kept for
+  the 0.2 demo-kit; the 0.1 line survives as tags only.
 - Tags are `vMAJOR.MINOR.PATCH[-suffix.N]` and are GPG-signed.
