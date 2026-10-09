@@ -34,7 +34,7 @@ flowchart TD
     class SR opt
 ```
 
-An alternative consensus-assembly pipeline, [Autocycler](https://github.com/rrwick/Autocycler) (`--pipeline autocycler`) for users who want multi-assembler consensus contigs.
+An alternative consensus-assembly pipeline, [Autocycler](https://github.com/rrwick/Autocycler) (`--pipeline autocycler`), is available for users who want multi-assembler consensus contigs. See the **[Autocycler Tutorial](Autocycler-Tutorial)**.
 
 ---
 
@@ -93,6 +93,7 @@ Variants and features (`Variant`, `Feature`) are loaded separately from a varian
 ## Where to go next
 
 - **[Pipeline Tutorial](Pipeline-Tutorial)** — install prerequisites and run the assembly pipeline on a sample, from FASTQ to `kg/` CSVs.
+- **[Autocycler Tutorial](Autocycler-Tutorial)**: what `--pipeline autocycler` does, how to run it, and how to choose the assembler stack.
 - **[Knowledge graph Tutorial](Knowledge-graph-Tutorial)** — install Neo4j Desktop, load the clinical CSVs and per-sample `kg/` bundles, and run surveillance queries.
 - **[Changelog](Changelog)** — a per-version summary table of what changed in each NosoGraph release.
 
