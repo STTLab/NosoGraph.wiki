@@ -39,7 +39,7 @@ nextflow -version
 # Expected: nextflow version 26.x.x ...
 ```
 
-> **Minimum version:** NosoGraph requires Nextflow ≥ 23.04. If `nextflow -version` shows an older release, run `nextflow self-update`.
+> **Minimum version:** NosoGraph requires Nextflow ≥ 26.04.4 (enforced by `manifest.nextflowVersion`). If `nextflow -version` shows an older release, run `nextflow self-update`.
 
 ---
 
