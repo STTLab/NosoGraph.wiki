@@ -101,6 +101,8 @@ nextflow run main.nf -profile micromamba \
 
 Drop `--checkm2_db` to skip CheckM2; add `--blast_db /data/blast/nt` for per-contig identification.
 
+The same run with the [`nosograph` command](https://github.com/STTLab/NosoGraph#the-nosograph-command): `./nosograph assembly autocycler -profile micromamba --sample_id BAC_S001 --long_reads ... --threads 16 --outdir results/BAC_S001`. To choose the assemblers, list them after `autocycler`, e.g. `./nosograph assembly autocycler,flye,raven,canu ...`.
+
 > **Always pass `--threads`.** NosoGraph's global default is `1`, which makes every assembly job single-threaded.
 
 > **Use one `--outdir` per sample.** Only the `kg/` bundle is scoped by `--sample_id`; the assembly and QC reports go to `<outdir>/01_assembly/`, `<outdir>/quast_results/` and so on, so two samples sharing an `--outdir` overwrite each other.

@@ -138,6 +138,8 @@ Use a `sample_id` that matches the `Samples.csv` you will load into the graph â€
 
 ## 8. Run the pipeline
 
+> **Shortcut:** `./nosograph assembly <assembler> ...` from the repo root runs the same thing with less typing: it sets `--pipeline` and `--assembler` from the assembler you name and passes everything else to `nextflow run`. For example, Option A below is `./nosograph assembly flye --sample_id sample_1 --long_reads ... --read1 ... --read2 ...`. Run `./nosograph assembly --help` for details.
+
 ### Option A â€” Hybrid assembly with Flye (long + short reads)
 
 Highest-quality consensus: Flye assembly, Racon long-read polishing, then Pilon short-read polishing, then CheckM2.
