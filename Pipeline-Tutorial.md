@@ -73,9 +73,8 @@ The repository has assembly/polish/QC module under `modules/vendor/bacterial-ass
 Before running real data, confirm the workflow DAG compiles end-to-end. The `test` profile disables conda so this runs in seconds with no tools installed, and input paths are not checked for existence:
 
 ```bash
-nextflow run main.nf -stub-run -profile test \
+./nosograph assembly canu -stub-run -profile test \
     --sample_id BAC_S001 \
-    --assembler canu \
     --tech nanopore \
     --genome_size 5.5m \
     --long_reads dummy.fastq.gz \
@@ -99,7 +98,7 @@ Expected:
 [SUCCESS] completed=5 failed=0 cached=0
 ```
 
-`--assembler canu`, `flye` and `unicycler` all wire correctly. If you only want to confirm wiring, you can stop here.
+`canu`, `flye` and `unicycler` all wire correctly. If you only want to confirm wiring, you can stop here.
 
 ---
 
@@ -138,19 +137,18 @@ Use a `sample_id` that matches the `Samples.csv` you will load into the graph �
 
 ## 8. Run the pipeline
 
-> **Shortcut:** `./nosograph assembly <assembler> ...` from the repo root runs the same thing with less typing: it sets `--pipeline` and `--assembler` from the assembler you name and passes everything else to `nextflow run`. For example, Option A below is `./nosograph assembly flye --sample_id sample_1 --long_reads ... --read1 ... --read2 ...`. Run `./nosograph assembly --help` for details.
+Assemblies are run with the [`nosograph` command](https://github.com/STTLab/NosoGraph#the-nosograph-command) from the repo root: `./nosograph assembly <assembler> ...`. It sets `--pipeline` and `--assembler` from the assembler you name and passes everything else to `nextflow run`, so `./nosograph assembly flye ...` is the same as `nextflow run main.nf --assembler flye ...`. Add `--dry-run` to print the `nextflow run` command instead, or run `./nosograph assembly --help` for details.
 
 ### Option A — Hybrid assembly with Flye (long + short reads)
 
 Highest-quality consensus: Flye assembly, Racon long-read polishing, then Pilon short-read polishing, then CheckM2.
 
 ```bash
-nextflow run main.nf \
+./nosograph assembly flye \
     --sample_id   sample_1 \
     --long_reads  path/to/data/reads/sample_1_long.fastq.gz \
     --read1       path/to/data/reads/sample_1_R1.fastq.gz \
     --read2       path/to/data/reads/sample_1_R2.fastq.gz \
-    --assembler   flye \
     --tech        nanopore \
     --outdir      results \
     --threads     16 \
@@ -166,10 +164,9 @@ On the first run, Nextflow resolves and builds the `bacterial-assembly` conda en
 No short reads, so Pilon and CheckM2 are skipped (`--pilon_iter 0`). Canu requires a genome-size estimate:
 
 ```bash
-nextflow run main.nf \
+./nosograph assembly canu \
     --sample_id   sample_1 \
     --long_reads  path/to/data/reads/sample_1_long.fastq.gz \
-    --assembler   canu \
     --tech        nanopore \
     --genome_size 5.5m \
     --pilon_iter  0 \
@@ -182,12 +179,11 @@ nextflow run main.nf \
 Unicycler runs a **hybrid** assembly when both `--read1` and `--read2` are given, and a **long-read-only** one when neither is. Giving only one of the pair is an error. It uses its own conda env (or the `bioinf-unicycler` image), separate from Flye/Canu:
 
 ```bash
-nextflow run main.nf \
+./nosograph assembly unicycler \
     --sample_id      sample_1 \
     --long_reads     path/to/data/reads/sample_1_long.fastq.gz \
     --read1          path/to/data/reads/sample_1_R1.fastq.gz \
     --read2          path/to/data/reads/sample_1_R2.fastq.gz \
-    --assembler      unicycler \
     --unicycler_mode normal \
     --tech           nanopore \
     --outdir         results \
@@ -202,7 +198,8 @@ Racon and Pilon still run on Unicycler's output by default. Add `--racon_iter 0 
 A separate pipeline (`--pipeline kraken2-classify`) classifies long reads against a pre-built
 Kraken2 database and exports a high-level, pathogen-ID knowledge graph — in a **single**
 Nextflow run. The vendored `kraken2-classify` module (`modules/vendor/kraken2-classify/`)
-produces the Kraken2 report; `META_KG_EXPORT` turns it into the `kg/` CSVs.
+produces the Kraken2 report; `META_KG_EXPORT` turns it into the `kg/` CSVs. It has no
+`nosograph` subcommand yet, so run it with `nextflow run`:
 
 ```bash
 nextflow run main.nf \
@@ -231,10 +228,10 @@ subgraph (LOAD DATA steps 17–18 and the *Pathogens detected per sample* query)
 
 | Parameter | Description | Default |
 |---|---|---|
-| `--pipeline` | `bacterial-assembly`, `autocycler`, or `kraken2-classify` | `bacterial-assembly` |
+| `--pipeline` | `bacterial-assembly`, `autocycler`, or `kraken2-classify`; set for you by `nosograph assembly` | `bacterial-assembly` |
 | `--sample_id` | Sample identifier; scopes outputs and namespaces contig IDs | **required** |
 | `--long_reads` | Long-read FASTQ (gzipped or plain) | **required** |
-| `--assembler` | `canu`, `flye` or `unicycler` (bacterial-assembly only) | **required** |
+| `--assembler` | `canu`, `flye` or `unicycler` (bacterial-assembly only); set for you by `nosograph assembly` | **required** |
 | `--unicycler_mode` | `conservative`, `normal` or `bold` (Unicycler only) | `normal` |
 | `--tech` | `nanopore`, `nanopore-hq`, or `pacbio` | `nanopore` |
 | `--read1` / `--read2` | Paired short reads (required when `--pilon_iter > 0`) | — |
@@ -257,14 +254,13 @@ subgraph (LOAD DATA steps 17–18 and the *Pathogens detected per sample* query)
 Add `-profile slurm` to submit each process as an independent job, and name your partition with `--queue`:
 
 ```bash
-nextflow run main.nf \
+./nosograph assembly flye \
     -profile slurm \
     --queue       normal \
     --sample_id   BAC_S001 \
     --long_reads  /data/reads/BAC_S001_long.fastq.gz \
     --read1       /data/reads/BAC_S001_R1.fastq.gz \
     --read2       /data/reads/BAC_S001_R2.fastq.gz \
-    --assembler   flye \
     --tech        nanopore \
     --outdir      results \
     --threads     16 \
@@ -286,21 +282,30 @@ Failed processes retry once on common HPC kill signals (OOM 137, timeout 140/143
 
 ### Containers (Singularity / Apptainer)
 
-NosoGraph is **conda-first**: tool environments are resolved with conda/micromamba on the
-compute nodes (see Step 3), and each process declares only a `conda` directive — there are no
-`container` directives. On a cluster where micromamba is available, the `slurm` profile plus
-conda envs already cover scheduling and reproducibility, so **no container runtime is required**.
+Containers are the **default engine**: with no engine profile, or with `-profile slurm` alone,
+every tool runs from a Singularity/Apptainer image, so the compute nodes need Singularity or
+Apptainer but no conda. Pick the engine by adding a profile next to `slurm`:
 
-There is intentionally **no Singularity profile** at present. If a future cluster is air-gapped,
-loses conda channels, or mandates containers, the planned path is to build `.sif` images from the
-existing `conda/*.yaml` recipes via [Seqera Wave](https://www.nextflow.io/docs/latest/wave.html)
-(`wave.enabled` + `singularity.enabled`), which reuses the conda recipes with the least
-duplication. This is a documented future option, not a current dependency.
+| `-profile` | Engine |
+|---|---|
+| `slurm` or `slurm,singularity` | Singularity/Apptainer images (default) |
+| `slurm,micromamba` | Conda envs resolved with micromamba on the nodes (see Step 3) |
+
+Images are pulled from `<container_registry>/bioinf-<tool>:<container_tag>` (default
+`ghcr.io/minaminii`, tag `latest`); set `--container_registry` / `--container_tag` to use another
+registry or to pin a digest. They are cached in `$NXF_SINGULARITY_CACHEDIR`, or
+`~/.singularity/cache` if that is unset. **Compute nodes without internet** need the images in
+that cache before the run starts, so point it at a shared filesystem and pull once from a node
+that has access. Extra bind mounts (e.g. a database outside your home or project directory)
+go in `--singularity_binds "-B /data/db"`.
+
+The KG exporters are not containerised: under the container profiles they run on the host
+Python, so `pip install -r requirements.txt` into the environment you launch Nextflow from.
 
 ### Resume after interruption
 
 ```bash
-nextflow run main.nf -resume ...    # add -profile slurm if applicable
+./nosograph assembly flye -resume ...    # same assembler and options as before; add -profile slurm if applicable
 ```
 
 Resume reuses cached completed steps — only the failed/remaining steps re-run.
@@ -347,12 +352,11 @@ Because each run is one sample, loop in the shell for a batch:
 
 ```bash
 while IFS=, read -r sid long r1 r2; do
-  nextflow run main.nf \
+  ./nosograph assembly flye \
     --sample_id  "$sid" \
     --long_reads "$long" \
     --read1      "$r1" \
     --read2      "$r2" \
-    --assembler  flye \
     --tech       nanopore \
     --outdir     "results" \
     --threads    16 \

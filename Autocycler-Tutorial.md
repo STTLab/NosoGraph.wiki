@@ -76,8 +76,7 @@ The number of step-6 jobs is only known at run time, because it depends on how m
 ### 1. Check the wiring (no tools, no data)
 
 ```bash
-nextflow run main.nf -stub-run -profile test \
-    --pipeline autocycler \
+./nosograph assembly autocycler -stub-run -profile test \
     --sample_id S01 \
     --long_reads dummy.fastq.gz \
     --genome_size 5m \
@@ -89,8 +88,7 @@ Expect `[SUCCESS] completed=20 failed=0` with the defaults: 12 `AUTOCYCLER_ASSEM
 ### 2. Real run
 
 ```bash
-nextflow run main.nf -profile micromamba \
-    --pipeline    autocycler \
+./nosograph assembly autocycler -profile micromamba \
     --sample_id   BAC_S001 \
     --long_reads  /data/reads/BAC_S001_long.fastq.gz \
     --genome_size 5.5m \
@@ -101,7 +99,7 @@ nextflow run main.nf -profile micromamba \
 
 Drop `--checkm2_db` to skip CheckM2; add `--blast_db /data/blast/nt` for per-contig identification.
 
-The same run with the [`nosograph` command](https://github.com/STTLab/NosoGraph#the-nosograph-command): `./nosograph assembly autocycler -profile micromamba --sample_id BAC_S001 --long_reads ... --threads 16 --outdir results/BAC_S001`. To choose the assemblers, list them after `autocycler`, e.g. `./nosograph assembly autocycler,flye,raven,canu ...`.
+These commands use the [`nosograph` command](https://github.com/STTLab/NosoGraph#the-nosograph-command) from the repo root. `./nosograph assembly autocycler` sets `--pipeline autocycler` and passes everything else to `nextflow run`. To choose the assemblers, list them after `autocycler`: `./nosograph assembly autocycler,flye,raven,canu ...` is the same as `--assemblers flye,raven,canu`. The plain Nextflow form, `nextflow run main.nf --pipeline autocycler ...`, still works.
 
 > **Always pass `--threads`.** NosoGraph's global default is `1`, which makes every assembly job single-threaded.
 
@@ -116,8 +114,8 @@ curl -L -o autocycler-demo-dataset.tar \
   https://github.com/rrwick/Autocycler/releases/download/v0.1.0/autocycler-demo-dataset.tar
 tar -xf autocycler-demo-dataset.tar          # -> reads.fastq.gz, truth.fasta
 
-nextflow run main.nf -profile micromamba \
-    --pipeline autocycler --sample_id demo --long_reads reads.fastq.gz \
+./nosograph assembly autocycler -profile micromamba \
+    --sample_id demo --long_reads reads.fastq.gz \
     --genome_size 242000 --threads 16 --outdir results/autocycler-demo
 ```
 
@@ -129,11 +127,11 @@ The result, `results/autocycler-demo/01_assembly/autocycler_out/consensus_assemb
 
 | Parameter | Description | Default |
 |---|---|---|
-| `--pipeline` | Set to `autocycler` | `bacterial-assembly` |
+| `--pipeline` | `autocycler`; set for you by `nosograph assembly autocycler` | `bacterial-assembly` |
 | `--sample_id` | Sample identifier; names the `kg/` bundle and BLAST files, and namespaces contig IDs | **required** |
 | `--long_reads` | Long-read FASTQ (gzipped or plain) | **required** |
 | `--genome_size` | e.g. `5.5m`, `242000`. If unset, it is estimated from the reads (an extra step). | estimated |
-| `--assemblers` | Comma-separated assembler stack; see [Choosing assemblers](#choosing-assemblers) | `flye,miniasm,raven` |
+| `--assemblers` | Comma-separated assembler stack; see [Choosing assemblers](#choosing-assemblers). With `nosograph`, name it after `autocycler,` instead. | `flye,miniasm,raven` |
 | `--subsample_count` | Number of read subsamples | `4` |
 | `--threads` | Threads per job | `1` (NosoGraph global) |
 | `--outdir` | Output directory, one per sample | `results` |
@@ -151,12 +149,12 @@ The result, `results/autocycler-demo/01_assembly/autocycler_out/consensus_assemb
 Rather than long command lines, you can keep settings in a config file and pass it with `-c`. Ready-to-copy examples are in [`example/nextflow-config/`](https://github.com/STTLab/NosoGraph/tree/main/example/nextflow-config): a single workstation, SLURM, a canu stack with its own limits, a frozen conda env, and a pinned container image.
 
 ```bash
-nextflow run main.nf -profile micromamba \
+./nosograph assembly autocycler -profile micromamba \
     -c example/nextflow-config/autocycler-workstation.config \
     --sample_id BAC_S001 --long_reads /data/reads/BAC_S001.fastq.gz --outdir results/BAC_S001
 ```
 
-Choose the engine with `-profile`, and set a SLURM partition as `process.queue` in the file. Neither `params.engine` nor `params.queue` takes effect from a `-c` file.
+Plain `nosograph assembly autocycler` uses the `assemblers` set in the file; naming a stack on the command line (`autocycler,flye,canu`) overrides it. Choose the engine with `-profile`, and set a SLURM partition as `process.queue` in the file. Neither `params.engine` nor `params.queue` takes effect from a `-c` file.
 
 ---
 
@@ -184,6 +182,8 @@ These are installed in the pipeline's environment (conda env and container image
 | Better plasmid recovery | `flye,miniasm,raven,canu` | 16 |
 | Closest to Autocycler's own automated script | `canu,flye,miniasm,raven,plassembler` + the assemblers below | 20+ |
 
+With `nosograph`, put the stack after `autocycler,`, e.g. `./nosograph assembly autocycler,flye,miniasm,raven,canu ...`.
+
 ### Assemblers Autocycler supports but this pipeline does not install
 
 `autocycler helper` also supports `metamdbg`, `necat`, `nextdenovo`, `hifiasm`, `lja`, `myloasm`, `redbean` and `ilesta`. Autocycler's own fully automated script uses `canu flye metamdbg miniasm necat nextdenovo plassembler raven`.
@@ -199,7 +199,7 @@ Autocycler's helper assumes **ONT R10** reads by default, and this pipeline does
 `autocycler helper plassembler` looks for its database in `$CONDA_PREFIX/plassembler_db` or the path in `$PLASSEMBLER_DB`. The pipeline does not download or mount one, so adding `plassembler` without setting this up will fail. To try it (not yet tested with this pipeline):
 
 1. Download the database once with `plassembler download -d /data/plassembler_db`.
-2. `export PLASSEMBLER_DB=/data/plassembler_db` before `nextflow run`.
+2. `export PLASSEMBLER_DB=/data/plassembler_db` before running the pipeline.
 3. Under `-profile singularity`, also pass `--singularity_binds "-B /data/plassembler_db"`.
 
 ---
@@ -223,7 +223,7 @@ process {
 ```
 
 ```bash
-nextflow run main.nf --pipeline autocycler ... -c my-resources.config
+./nosograph assembly autocycler ... -c my-resources.config
 ```
 
 On a single machine, the assembly jobs run in parallel up to the available CPUs, so 12 jobs × `--threads 16` will queue rather than all start at once. Under `-profile slurm`, each job is submitted separately.
@@ -276,10 +276,10 @@ The `kg/` bundle loads with the same Cypher templates as a `bacterial-assembly` 
 ## Resume and re-running
 
 ```bash
-nextflow run main.nf --pipeline autocycler ... -resume
+./nosograph assembly autocycler ... -resume
 ```
 
-With `-resume` and an intact `work/`, each (assembler, subsample) assembly is cached separately. Adding an assembler to `--assemblers` only runs the new assemblies, then redoes the cheaper compress → combine steps.
+With `-resume` and an intact `work/`, each (assembler, subsample) assembly is cached separately. Adding an assembler to the stack only runs the new assemblies, then redoes the cheaper compress → combine steps.
 
 Reuse breaks if `work/` is deleted, because subsampling is random and a fresh run draws different subsets, or if the environment or image changes.
 
