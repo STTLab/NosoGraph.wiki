@@ -17,7 +17,7 @@ The `bacterial-assembly` pipeline (default) for one sample:
 
 ```mermaid
 flowchart TD
-    LR([Long reads<br/>FASTQ]) --> ASM["Flye or Canu<br/>de novo assembly"]
+    LR([Long reads<br/>FASTQ]) --> ASM["Flye, Canu or Unicycler<br/>de novo assembly"]
     SR([Short reads<br/>R1/R2 — optional]) -.-> PILON
 
     ASM --> RACON["Racon ×N<br/>long-read polishing"]
@@ -85,7 +85,7 @@ Variants and features (`Variant`, `Feature`) are loaded separately from a varian
 | `example/csv/` | A complete synthetic clinical dataset (Departments, Wards, Patients, Admissions, Specimens, Samples, Organisms, Antibiotic, LabResults, ReferenceGenomes, SNPs) |
 | `example/csv/README.md` | Data dictionary — per-table properties, types, required/optional, examples |
 | `conda/` | Environment files (`blast`, `medaka`, `sierrapy`, `kg_export`) |
-| `modules/vendor/bacterial-assembly/` | Assembly → polish → QC module (Flye, Canu, Racon, Pilon, CheckM2) |
+| `modules/vendor/bacterial-assembly/` | Assembly → polish → QC module (Flye, Canu, Unicycler, Racon, Pilon, CheckM2) |
 | `modules/vendor/autocycler/` | Alternative consensus-assembly pipeline |
 
 ---

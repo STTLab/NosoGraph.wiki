@@ -10,7 +10,7 @@ It runs Autocycler's [fully automated assembly](https://github.com/rrwick/Autocy
 
 | | `bacterial-assembly` (default) | `autocycler` |
 |---|---|---|
-| Assembly | One assembler (Flye or Canu) | Several assemblers × several subsamples, reconciled into one consensus |
+| Assembly | One assembler (Flye, Canu or Unicycler) | Several assemblers × several subsamples, reconciled into one consensus |
 | Polishing | Racon, optional Pilon (short reads) | None; consensus only |
 | QC | QUAST + CheckM2 (+ BLAST with `--blast_db`) | QUAST always; CheckM2 with `--checkm2_db`; BLAST with `--blast_db` |
 | Knowledge-graph export (`kg/`) | Yes | Yes (`Assembly.assembler = autocycler`) |

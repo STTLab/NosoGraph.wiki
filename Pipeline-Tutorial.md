@@ -99,7 +99,7 @@ Expected:
 [SUCCESS] completed=5 failed=0 cached=0
 ```
 
-Both `--assembler canu` and `--assembler flye` wire correctly. If you only want to confirm wiring, you can stop here.
+`--assembler canu`, `flye` and `unicycler` all wire correctly. If you only want to confirm wiring, you can stop here.
 
 ---
 
@@ -175,7 +175,27 @@ nextflow run main.nf \
     --threads     32
 ```
 
-### Option C — Metagenomics (pathogen identification)
+### Option C — Hybrid or long-read assembly with Unicycler
+
+Unicycler runs a **hybrid** assembly when both `--read1` and `--read2` are given, and a **long-read-only** one when neither is. Giving only one of the pair is an error. It uses its own conda env (or the `bioinf-unicycler` image), separate from Flye/Canu:
+
+```bash
+nextflow run main.nf \
+    --sample_id      sample_1 \
+    --long_reads     path/to/data/reads/sample_1_long.fastq.gz \
+    --read1          path/to/data/reads/sample_1_R1.fastq.gz \
+    --read2          path/to/data/reads/sample_1_R2.fastq.gz \
+    --assembler      unicycler \
+    --unicycler_mode normal \
+    --tech           nanopore \
+    --outdir         results \
+    --threads        16 \
+    --checkm2_db     /data/checkm2_db/CheckM2_database/uniref100.KO.1.dmnd
+```
+
+Racon and Pilon still run on Unicycler's output by default. Add `--racon_iter 0 --pilon_iter 0` to keep Unicycler's own polished assembly. `--unicycler_mode` is `conservative`, `normal` (default) or `bold`: bolder modes join more of the graph at a higher risk of misassembly.
+
+### Option D — Metagenomics (pathogen identification)
 
 A separate pipeline (`--pipeline kraken2-classify`) classifies long reads against a pre-built
 Kraken2 database and exports a high-level, pathogen-ID knowledge graph — in a **single**
@@ -212,8 +232,9 @@ subgraph (LOAD DATA steps 17–18 and the *Pathogens detected per sample* query)
 | `--pipeline` | `bacterial-assembly`, `autocycler`, or `kraken2-classify` | `bacterial-assembly` |
 | `--sample_id` | Sample identifier; scopes outputs and namespaces contig IDs | **required** |
 | `--long_reads` | Long-read FASTQ (gzipped or plain) | **required** |
-| `--assembler` | `canu` or `flye` (bacterial-assembly only) | **required** |
-| `--tech` | `nanopore`, `nanopore-hq`, or `pacbio` | **required** |
+| `--assembler` | `canu`, `flye` or `unicycler` (bacterial-assembly only) | **required** |
+| `--unicycler_mode` | `conservative`, `normal` or `bold` (Unicycler only) | `normal` |
+| `--tech` | `nanopore`, `nanopore-hq`, or `pacbio` | `nanopore` |
 | `--read1` / `--read2` | Paired short reads (required when `--pilon_iter > 0`) | — |
 | `--genome_size` | e.g. `5.5m`, `2.6g` (required for Canu) | — |
 | `--racon_iter` | Racon polishing iterations | `1` |
@@ -254,7 +275,7 @@ Default per-process resource requests (override in `modules/vendor/bacterial-ass
 
 | Process | CPUs | Memory | Time |
 |---|---|---|---|
-| Assembly (Flye / Canu) | `--threads` | 32 GB | 24 h |
+| Assembly (Flye / Canu / Unicycler) | `--threads` | 32 GB | 24 h |
 | Racon iteration | `--threads` | 32 GB | 24 h |
 | Pilon iteration | `--threads` | 28 GB | 12 h |
 | CheckM2 | `--threads` | 32 GB | 12 h |
