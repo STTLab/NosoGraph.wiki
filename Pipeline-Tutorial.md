@@ -43,9 +43,22 @@ nextflow -version
 
 ---
 
-## 3. Install micromamba
+## 3. Choose an execution engine
 
-The pipeline resolves all tool environments automatically via conda/micromamba. Micromamba is lighter than full Anaconda or Miniconda.
+Each tool runs either from a container image or from a conda environment. You pick with `-profile`:
+
+| `-profile` | Engine | Needs |
+|---|---|---|
+| _(none)_ or `singularity` | Singularity/Apptainer images (**default**) | Singularity or Apptainer |
+| `micromamba` | Conda envs resolved with micromamba | micromamba |
+
+**Containers (default).** Reproducible: every run uses the same frozen images, pulled on first use. Install [Apptainer](https://apptainer.org/docs/admin/main/installation.html) (or SingularityCE) and check it with `apptainer --version`. The KG exporters are not containerised and run on the host Python, so also install their dependency into the environment you launch Nextflow from:
+
+```bash
+pip install -r requirements.txt     # from the repo root, after Step 4
+```
+
+**Micromamba (conda).** Use this when no container runtime is available, or when bandwidth or disk is tight (the envs are much smaller than the images). Environments are solved against current channels on first run, so they can drift over time. Plain `conda` and `mamba` also work.
 
 ```bash
 "${SHELL}" <(curl -L micro.mamba.pm/install.sh)
@@ -53,7 +66,7 @@ source ~/.bashrc      # or ~/.zshrc
 micromamba --version
 ```
 
-> **Alternative managers:** plain `conda` and `mamba` can also be used if prefered. Conda is enabled in `nextflow.config`; environments are created on first run, so no manual `micromamba create` is needed.
+Environments are created on first run, so no manual `micromamba create` is needed. Micromamba is also used below to download the CheckM2 database, so it is worth installing either way.
 
 ---
 
@@ -64,13 +77,13 @@ git clone https://github.com/STTLab/NosoGraph.git
 cd NosoGraph
 ```
 
-The repository has assembly/polish/QC module under `modules/vendor/bacterial-assembly/`, which owns its own conda environment. Additional environments live under `conda/`.
+The assembly/polish/QC module lives under `modules/vendor/bacterial-assembly/` and carries both its conda environment and its container image. The KG exporters' conda environment is `envs/kg_export.yaml`.
 
 ---
 
 ## 5. Validate the wiring first (no data, no tools)
 
-Before running real data, confirm the workflow DAG compiles end-to-end. The `test` profile disables conda so this runs in seconds with no tools installed, and input paths are not checked for existence:
+Before running real data, confirm the workflow DAG compiles end-to-end. The `test` profile turns off both containers and conda so this runs in seconds with no tools installed, and input paths are not checked for existence:
 
 ```bash
 ./nosograph assembly canu -stub-run -profile test \
@@ -157,7 +170,7 @@ Highest-quality consensus: Flye assembly, Racon long-read polishing, then Pilon 
     --checkm2_db  /data/checkm2_db/CheckM2_database/uniref100.KO.1.dmnd
 ```
 
-On the first run, Nextflow resolves and builds the `bacterial-assembly` conda environment (~10–15 min); subsequent runs reuse it.
+With no `-profile` this runs from the container images, which are pulled on the first run and reused after that. Add `-profile micromamba` to use conda instead; the first run then builds the `bacterial-assembly` environment (~10–15 min), and later runs reuse it.
 
 ### Option B — Long-read-only assembly with Canu
 
@@ -376,5 +389,5 @@ Each sample lands in its own `results/<sample_id>/kg/`, ready to copy into Neo4j
 | `Missing required param: --sample_id` (or `--long_reads`, `--assembler`, `--tech`) | The workflow validates required params before running — supply the missing flag. |
 | `Pilon polishing (pilon_iter > 0) requires --read1 and --read2` | Either provide short reads or set `--pilon_iter 0` for long-read-only assembly. |
 | Canu errors about genome size | Canu needs `--genome_size` (e.g. `5.5m`). |
-| First run is slow | Conda environment creation is one-off; later runs reuse it. Build it the day before a demo. |
+| First run is slow | Image pulls (or, with `-profile micromamba`, conda environment creation) are one-off; later runs reuse them. Do a first run the day before a demo. |
 | Want to validate without data | Use `-stub-run -profile test` (Step 5). |
