@@ -144,7 +144,7 @@ path/to/data/reads/
 └── sample_1_R2.fastq.gz        # Illumina short reads R2
 ```
 
-Use a `sample_id` that matches the `Samples.csv` you will load into the graph — here `BAC_S001`, which the bundled `example/csv/Samples.csv` already links to specimen `SP003`. The `sample_id` both scopes outputs to `<outdir>/BAC_S001/` and namespaces contig IDs as `BAC_S001:contig_1`, `BAC_S001:contig_2`, … so they stay globally unique across samples.
+Use a `sample_id` that matches the `Samples.csv` you will load into the graph — here `BAC_S001`, which the bundled `example/csv/Samples.csv` already links to specimen `SP003`. The `sample_id` both puts every output under `<outdir>/BAC_S001/` and namespaces contig IDs as `BAC_S001:contig_1`, `BAC_S001:contig_2`, … so they stay globally unique across samples.
 
 ---
 
@@ -327,32 +327,34 @@ Resume reuses cached completed steps — only the failed/remaining steps re-run.
 
 ## 10. Inspect the outputs
 
-After a successful run, `results/` looks like:
+After a successful run, everything for the sample is under `results/BAC_S001/`:
 
 ```
 results/
-├── 01_assembly/
-│   ├── assembly.contigs.fasta        # de novo assembly
-│   └── assembly_info.txt             # contig length / coverage / circularity (Flye)
-├── 02_polish/
-│   ├── 01_racon/                     # Racon-polished intermediates
-│   └── 02_pilon/                     # Pilon-polished assembly (hybrid only)
-├── 03_qc/
-│   └── quality_report.tsv            # CheckM2 completeness / contamination
 └── BAC_S001/
-    └── kg/                           # Neo4j-ready CSVs ← import these
+    ├── 01_assembly/
+    │   ├── assembly.contigs.fasta        # de novo assembly
+    │   └── assembly_info.txt             # contig length / coverage / circularity (Flye)
+    ├── 02_polish/
+    │   ├── 01_racon/                     # Racon-polished intermediates
+    │   └── 02_pilon/                     # Pilon-polished assembly (hybrid only)
+    ├── checkm2_results/
+    │   └── quality_report.tsv            # CheckM2 completeness / contamination
+    └── kg/                               # Neo4j-ready CSVs ← import these
         ├── sample.csv
         ├── assembly.csv
         ├── biodata_files.csv
         └── contigs.csv
 ```
 
+With `--blast_db`, the QUAST, CheckM2 and BLAST step also adds `quast_results/`, `blast/` and `versions/` beside these.
+
 Spot-check the assembly and the KG bundle:
 
 ```bash
-grep -c "^>" results/01_assembly/assembly.contigs.fasta   # number of contigs
-column -s, -t results/BAC_S001/kg/contigs.csv | head      # contig table
-cat results/03_qc/quality_report.tsv                      # CheckM2 metrics
+grep -c "^>" results/BAC_S001/01_assembly/assembly.contigs.fasta   # number of contigs
+column -s, -t results/BAC_S001/kg/contigs.csv | head               # contig table
+cat results/BAC_S001/checkm2_results/quality_report.tsv            # CheckM2 metrics
 ```
 
 The `kg/` CSVs are what you copy into Neo4j in the next page. Continue to the **[Knowledge graph Tutorial](Knowledge-graph-Tutorial)**.
@@ -378,7 +380,7 @@ while IFS=, read -r sid long r1 r2; do
 done < samples.csv
 ```
 
-Each sample lands in its own `results/<sample_id>/kg/`, ready to copy into Neo4j's import directory under a matching `<sample_id>/` subfolder.
+Each sample lands in its own `results/<sample_id>/`, and its `kg/` folder is ready to copy into Neo4j's import directory under a matching `<sample_id>/` subfolder.
 
 ---
 

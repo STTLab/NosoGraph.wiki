@@ -94,7 +94,7 @@ Expect `[SUCCESS] completed=20 failed=0` with the defaults: 12 `AUTOCYCLER_ASSEM
     --genome_size 5.5m \
     --threads     16 \
     --checkm2_db  /data/checkm2_db/CheckM2_database/uniref100.KO.1.dmnd \
-    --outdir      results/BAC_S001
+    --outdir      results
 ```
 
 Drop `--checkm2_db` to skip CheckM2; add `--blast_db /data/blast/nt` for per-contig identification.
@@ -103,7 +103,7 @@ These commands use the [`nosograph` command](https://github.com/STTLab/NosoGraph
 
 > **Always pass `--threads`.** NosoGraph's global default is `1`, which makes every assembly job single-threaded.
 
-> **Use one `--outdir` per sample.** Only the `kg/` bundle is scoped by `--sample_id`; the assembly and QC reports go to `<outdir>/01_assembly/`, `<outdir>/quast_results/` and so on, so two samples sharing an `--outdir` overwrite each other.
+> **Outputs are per sample.** Everything goes under `<outdir>/<sample_id>/`, so several samples can share one `--outdir`.
 
 ### 3. Try it on the Autocycler demo data
 
@@ -116,10 +116,10 @@ tar -xf autocycler-demo-dataset.tar          # -> reads.fastq.gz, truth.fasta
 
 ./nosograph assembly autocycler -profile micromamba \
     --sample_id demo --long_reads reads.fastq.gz \
-    --genome_size 242000 --threads 16 --outdir results/autocycler-demo
+    --genome_size 242000 --threads 16 --outdir results
 ```
 
-The result, `results/autocycler-demo/01_assembly/autocycler_out/consensus_assembly.fasta`, should be a roughly 242 kb assembly you can compare against `truth.fasta`.
+The result, `results/demo/01_assembly/autocycler_out/consensus_assembly.fasta`, should be a roughly 242 kb assembly you can compare against `truth.fasta`.
 
 ---
 
@@ -134,7 +134,7 @@ The result, `results/autocycler-demo/01_assembly/autocycler_out/consensus_assemb
 | `--assemblers` | Comma-separated assembler stack; see [Choosing assemblers](#choosing-assemblers). With `nosograph`, name it after `autocycler,` instead. | `flye,miniasm,raven` |
 | `--subsample_count` | Number of read subsamples | `4` |
 | `--threads` | Threads per job | `1` (NosoGraph global) |
-| `--outdir` | Output directory, one per sample | `results` |
+| `--outdir` | Output directory; each sample goes in `<outdir>/<sample_id>/` | `results` |
 | `--checkm2_db` | CheckM2 database (`uniref100.KO.1.dmnd`); enables CheckM2 | — |
 | `--blast_db` | BLAST nucleotide DB prefix; enables per-contig identification | — |
 | `--reference` | Reference FASTA for QUAST reference-based stats | — |
@@ -151,7 +151,7 @@ Rather than long command lines, you can keep settings in a config file and pass 
 ```bash
 ./nosograph assembly autocycler -profile micromamba \
     -c example/nextflow-config/autocycler-workstation.config \
-    --sample_id BAC_S001 --long_reads /data/reads/BAC_S001.fastq.gz --outdir results/BAC_S001
+    --sample_id BAC_S001 --long_reads /data/reads/BAC_S001.fastq.gz --outdir results
 ```
 
 Plain `nosograph assembly autocycler` uses the `assemblers` set in the file; naming a stack on the command line (`autocycler,flye,canu`) overrides it. Choose the engine with `-profile`, and set a SLURM partition as `process.queue` in the file. Neither `params.engine` nor `params.queue` takes effect from a `-c` file.
@@ -248,19 +248,19 @@ On a machine with limited bandwidth or disk, `-profile micromamba` is the practi
 
 ```
 <outdir>/
-├── 01_assembly/
-│   ├── autocycler_out/
-│   │   ├── consensus_assembly.fasta   # final consensus assembly
-│   │   └── consensus_assembly.gfa     # same, as an assembly graph
-│   ├── assemblies/                    # <assembler>_<NN>.fasta, every input assembly
-│   └── subsampled_reads/
-│       └── subsampled_reads/          # sample_01.fastq … one per subsample
-├── quast_results/                     # QUAST report (always)
-├── checkm2_results/                   # quality_report.tsv (with --checkm2_db)
-├── blast/                             # <sample_id>.contig_identification.tsv (with --blast_db)
-├── versions/                          # tool versions for each QC step
 └── <sample_id>/
-    └── kg/                            # sample, assembly, biodata_files, contigs CSVs
+    ├── 01_assembly/
+    │   ├── autocycler_out/
+    │   │   ├── consensus_assembly.fasta   # final consensus assembly
+    │   │   └── consensus_assembly.gfa     # same, as an assembly graph
+    │   ├── assemblies/                    # <assembler>_<NN>.fasta, every input assembly
+    │   └── subsampled_reads/
+    │       └── subsampled_reads/          # sample_01.fastq … one per subsample
+    ├── quast_results/                     # QUAST report (always)
+    ├── checkm2_results/                   # quality_report.tsv (with --checkm2_db)
+    ├── blast/                             # <sample_id>.contig_identification.tsv (with --blast_db)
+    ├── versions/                          # tool versions for each QC step
+    └── kg/                                # sample, assembly, biodata_files, contigs CSVs
 ```
 
 The intermediate Autocycler working directory (clusters, trimmed and resolved graphs) stays in Nextflow's `work/` and is not published.
@@ -294,5 +294,4 @@ Reuse breaks if `work/` is deleted, because subsampling is random and a fresh ru
 | `plassembler` jobs fail | No Plassembler database | See [Plassembler database](#plassembler-database), or remove it from `--assemblers`. |
 | Very slow run | `--threads` left at `1`, or `canu` in the stack | Pass `--threads`; drop `canu` unless you need it. |
 | Singularity pull takes very long or runs out of space | Large `bioinf-autocycler` image | Use `-profile micromamba`, or set `NXF_SINGULARITY_CACHEDIR` to a disk with room and pull once. |
-| Second sample overwrote the first | Shared `--outdir` | Use one `--outdir` per sample. |
 | `Missing required param: --sample_id` | `--sample_id` is required since QC and `kg/` export were added | Add `--sample_id <name>`. |

@@ -60,18 +60,18 @@ so you can ask, in a single query, *"which patients carried isolates sharing thi
 
 ## Key outputs per sample
 
-The pipeline writes results to `<outdir>/`, with the knowledge-graph bundle scoped to `<outdir>/<sample_id>/kg/`:
+Everything a run writes goes under `<outdir>/<sample_id>/`, so several samples can share one `--outdir`. For a `bacterial-assembly` run:
 
-| Path | Contents |
+| Path under `<outdir>/<sample_id>/` | Contents |
 |---|---|
 | `01_assembly/` | De novo assembly (`assembly.contigs.fasta`, and `assembly_info.txt` for Flye) |
 | `02_polish/01_racon/` | Racon-polished intermediates |
 | `02_polish/02_pilon/` | Pilon-polished assembly (hybrid runs) |
-| `03_qc/` | CheckM2 completeness / contamination report |
-| `<sample_id>/kg/sample.csv` | `Sample` node |
-| `<sample_id>/kg/assembly.csv` | `Assembly` node (with CheckM2 metrics), linked to `Sample` |
-| `<sample_id>/kg/biodata_files.csv` | `BioDataFile` nodes (input FASTQ + assembly FASTA) |
-| `<sample_id>/kg/contigs.csv` | `Contig` nodes (FASTA joined with Flye `assembly_info.txt`) |
+| `checkm2_results/` | CheckM2 completeness / contamination report (with `--checkm2_db`) |
+| `kg/sample.csv` | `Sample` node |
+| `kg/assembly.csv` | `Assembly` node (with CheckM2 metrics), linked to `Sample` |
+| `kg/biodata_files.csv` | `BioDataFile` nodes (input FASTQ + assembly FASTA) |
+| `kg/contigs.csv` | `Contig` nodes (FASTA joined with Flye `assembly_info.txt`) |
 
 Variants and features (`Variant`, `Feature`) are loaded separately from a variant-calling CSV (e.g. Snippy `SNPs.csv`) — see the [Knowledge graph Tutorial](Knowledge-graph-Tutorial).
 
