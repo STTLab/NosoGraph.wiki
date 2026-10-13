@@ -79,15 +79,16 @@ Copy two sources into it:
 └── SNPs.csv          # variant calls (e.g. Snippy output) for step 16
 ```
 
-**(b) Each sequenced sample's `kg/` directory** → under a matching `<sample_id>/` subfolder:
+**(b) Each sequenced sample's `kg/` directories** → at the same path under the import directory. Each run writes its `kg/` beside its other outputs: an assembly run in `<sample_id>/assembly/<run_name>/kg/` (`<run_name>` defaults to the assembler), a Kraken2 run in `<sample_id>/kraken2/kg/`.
 
 ```bash
-cp -r results/BAC_S001/kg  <import>/BAC_S001/
+mkdir -p <import>/BAC_S001/assembly/flye
+cp -r results/BAC_S001/assembly/flye/kg  <import>/BAC_S001/assembly/flye/
 ```
 
-so it sits at `<import>/BAC_S001/kg/{sample,assembly,biodata_files,contigs}.csv`.
+so it sits at `<import>/BAC_S001/assembly/flye/kg/{sample,assembly,biodata_files,contigs}.csv`. Copying the whole `results/BAC_S001/` folder into `<import>/` works too.
 
-> **Field conventions (STTLab):** booleans are lowercase `true`/`false`; empty values are `""` (templates guard optional fields with `IS NOT NULL AND <> ''`); file identity uses SHA-256; contig IDs are namespaced `{sample_id}:{contig_name}`.
+> **Field conventions (STTLab):** booleans are lowercase `true`/`false`; empty values are `""` (templates guard optional fields with `IS NOT NULL AND <> ''`); file identity uses SHA-256; assembly IDs are `{sample_id}_{run_name}` and contig IDs are namespaced `{sample_id}:{run_name}:{contig_name}`, so several assemblies of one sample stay apart.
 
 See `example/csv/README.md` for the full **data dictionary** — every column's type, whether it is required, and an example value.
 
@@ -95,7 +96,7 @@ See `example/csv/README.md` for the full **data dictionary** — every column's 
 
 ## 6. Load data (run in order)
 
-Open the **LOAD DATA** queries in sequence. Steps **01–09** load the clinical/reference backbone from the root CSVs; steps **10–16** load the genomic data. For the per-sample steps (10–15), replace `<sample_id>` in the `file:///<sample_id>/kg/...` path with your actual sample id (e.g. `BAC_S001`). Every load uses `MERGE` and `IN TRANSACTIONS OF 500 ROWS`, so re-running is safe.
+Open the **LOAD DATA** queries in sequence. Steps **01–09** load the clinical/reference backbone from the root CSVs; steps **10–16** load the genomic data. For the per-sample steps (10–15), replace `<sample_id>` and `<run_name>` in the `file:///<sample_id>/assembly/<run_name>/kg/...` path with your sample id and run name (e.g. `BAC_S001` and `flye`). To load several assemblies of one sample, e.g. to compare Unicycler and Autocycler, run steps 10–15 once per run name. Every load uses `MERGE` and `IN TRANSACTIONS OF 500 ROWS`, so re-running is safe.
 
 | Step | Query | Creates | Key relationship |
 |---:|---|---|---|
@@ -120,7 +121,7 @@ Open the **LOAD DATA** queries in sequence. Steps **01–09** load the clinical/
 
 > Step 11 is what stitches the genomic data onto the clinical backbone: it connects the pipeline's `Sample` to the clinical `Specimen` (so `Sample.sample_id` must match a `specimen_id` mapping in your `Samples.csv`). In the bundled example, `BAC_S001` → `SP003`.
 
-> **kraken2-classify (steps 17–18)** apply only to samples run through the `kraken2-classify` pipeline. They load the per-sample `kg/` CSVs (`taxonomic_classification.csv`, `kraken2_reads.csv`) — replace `<sample_id>` in the `file:///` paths as usual. The `:TaxonomicClassification` ProcessRun subtype is a **public NosoGraph extension** (not in the core lib schema), built on the generic `ProcessRun` pattern and keyed on `process_run_id`. The identified taxa are **not** modelled as `Organism` nodes — Kraken2 output is an untrusted, per-run classification (produced before the curated DB is built) and isn't a graph query target, so it would pollute the curated `Organism` vocabulary. Instead they are stored as a single JSON-string property `taxa_json` on the `TaxonomicClassification` node (sorted by abundance, with an adaptive z-score `"Other"` bucket); unpack it with `apoc.convert.fromJsonList`. Step 18's row is header-only when the run had no `--long_reads`.
+> **kraken2-classify (steps 17–18)** apply only to samples run through the `kraken2-classify` pipeline. They load the per-sample `kraken2/kg/` CSVs (`taxonomic_classification.csv`, `kraken2_reads.csv`) — replace `<sample_id>` in the `file:///<sample_id>/kraken2/kg/...` paths. The `:TaxonomicClassification` ProcessRun subtype is a **public NosoGraph extension** (not in the core lib schema), built on the generic `ProcessRun` pattern and keyed on `process_run_id`. The identified taxa are **not** modelled as `Organism` nodes — Kraken2 output is an untrusted, per-run classification (produced before the curated DB is built) and isn't a graph query target, so it would pollute the curated `Organism` vocabulary. Instead they are stored as a single JSON-string property `taxa_json` on the `TaxonomicClassification` node (sorted by abundance, with an adaptive z-score `"Other"` bucket); unpack it with `apoc.convert.fromJsonList`. Step 18's row is header-only when the run had no `--long_reads`.
 
 ---
 

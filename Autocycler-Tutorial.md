@@ -48,7 +48,7 @@ flowchart TD
     OUT --> KG["kg_export.py<br/>Neo4j CSVs"]
     CM2 -.-> KG
     BLAST -.-> KG
-    KG --> CSVS[("sample_id/kg/<br/>Neo4j CSVs")]
+    KG --> CSVS[("sample_id/assembly/autocycler/kg/<br/>Neo4j CSVs")]
 ```
 
 | Step | Process | What it does |
@@ -63,7 +63,7 @@ flowchart TD
 | 8 | `ASSEMBLY_QC:QUAST` | Assembly statistics. Always runs; adds read-mapping stats from `--long_reads` and reference stats with `--reference`. |
 | 9 | `ASSEMBLY_QC:CHECKM2` | Completeness and contamination. Only with `--checkm2_db`. |
 | 10 | `ASSEMBLY_QC:BLAST` | Best hit per contig, recorded as `Contig.accession`. Only with `--blast_db`. |
-| 11 | `KG_EXPORT` | Writes `<outdir>/<sample_id>/kg/` CSVs, using CheckM2 and BLAST results when they ran. |
+| 11 | `KG_EXPORT` | Writes `<outdir>/<sample_id>/assembly/<run_name>/kg/` CSVs, using CheckM2 and BLAST results when they ran. |
 
 Steps 8–10 are the processes of the `assembly-qc-iden` module, the same ones `bacterial-assembly` uses.
 
@@ -119,7 +119,7 @@ tar -xf autocycler-demo-dataset.tar          # -> reads.fastq.gz, truth.fasta
     --genome_size 242000 --threads 16 --outdir results
 ```
 
-The result, `results/demo/01_assembly/autocycler_out/consensus_assembly.fasta`, should be a roughly 242 kb assembly you can compare against `truth.fasta`.
+The result, `results/demo/assembly/autocycler/01_assembly/autocycler_out/consensus_assembly.fasta`, should be a roughly 242 kb assembly you can compare against `truth.fasta`.
 
 ---
 
@@ -129,6 +129,7 @@ The result, `results/demo/01_assembly/autocycler_out/consensus_assembly.fasta`, 
 |---|---|---|
 | `--pipeline` | `autocycler`; set for you by `nosograph assembly autocycler` | `bacterial-assembly` |
 | `--sample_id` | Sample identifier; names the `kg/` bundle and BLAST files, and namespaces contig IDs | **required** |
+| `--run_name` | Names the run's folder, `<outdir>/<sample_id>/assembly/<run_name>/`, and its assembly and contig IDs. Set it to keep two Autocycler runs (e.g. different stacks) of one sample | `autocycler` |
 | `--long_reads` | Long-read FASTQ (gzipped or plain) | **required** |
 | `--genome_size` | e.g. `5.5m`, `242000`. If unset, it is estimated from the reads (an extra step). | estimated |
 | `--assemblers` | Comma-separated assembler stack; see [Choosing assemblers](#choosing-assemblers). With `nosograph`, name it after `autocycler,` instead. | `flye,miniasm,raven` |
@@ -249,25 +250,29 @@ On a machine with limited bandwidth or disk, `-profile micromamba` is the practi
 ```
 <outdir>/
 └── <sample_id>/
-    ├── 01_assembly/
-    │   ├── autocycler_out/
-    │   │   ├── consensus_assembly.fasta   # final consensus assembly
-    │   │   └── consensus_assembly.gfa     # same, as an assembly graph
-    │   ├── assemblies/                    # <assembler>_<NN>.fasta, every input assembly
-    │   └── subsampled_reads/
-    │       └── subsampled_reads/          # sample_01.fastq … one per subsample
-    ├── quast_results/                     # QUAST report (always)
-    ├── checkm2_results/                   # quality_report.tsv (with --checkm2_db)
-    ├── blast/                             # <sample_id>.contig_identification.tsv (with --blast_db)
-    ├── versions/                          # tool versions for each QC step
-    └── kg/                                # sample, assembly, biodata_files, contigs CSVs
+    └── assembly/
+        └── autocycler/                        # --run_name (default: autocycler)
+            ├── 01_assembly/
+            │   ├── autocycler_out/
+            │   │   ├── consensus_assembly.fasta   # final consensus assembly
+            │   │   └── consensus_assembly.gfa     # same, as an assembly graph
+            │   ├── assemblies/                    # <assembler>_<NN>.fasta, every input assembly
+            │   └── subsampled_reads/
+            │       └── subsampled_reads/          # sample_01.fastq … one per subsample
+            ├── quast_results/                     # QUAST report (always)
+            ├── checkm2_results/                   # quality_report.tsv (with --checkm2_db)
+            ├── blast/                             # <sample_id>.contig_identification.tsv (with --blast_db)
+            ├── versions/                          # tool versions for each QC step
+            └── kg/                                # sample, assembly, biodata_files, contigs CSVs
 ```
+
+Other assemblies of the same sample, e.g. `nosograph assembly unicycler`, land beside it in `<sample_id>/assembly/unicycler/`, so the consensus can be compared with a single-assembler run.
 
 The intermediate Autocycler working directory (clusters, trimmed and resolved graphs) stays in Nextflow's `work/` and is not published.
 
 The `kg/` bundle loads with the same Cypher templates as a `bacterial-assembly` run; see the [Knowledge graph Tutorial](Knowledge-graph-Tutorial). For Autocycler assemblies:
 - `Assembly.assembler` is `autocycler`; completeness and contamination are filled only when CheckM2 ran.
-- Contigs are named `1`, `2`, … by Autocycler, so their IDs are `<sample_id>:1`, `<sample_id>:2`, ….
+- The assembly ID is `<sample_id>_autocycler`. Contigs are named `1`, `2`, … by Autocycler, so their IDs are `<sample_id>:autocycler:1`, `<sample_id>:autocycler:2`, … (with `--run_name`, that name replaces `autocycler`).
 - `Contig.is_circular` comes from Autocycler's `circular=true/false` FASTA header tags. Coverage is left blank, because the pipeline's `autocycler combine` step does not compute read depth.
 - `Contig.accession` is filled only when BLAST ran and found a hit.
 

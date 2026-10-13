@@ -60,9 +60,9 @@ so you can ask, in a single query, *"which patients carried isolates sharing thi
 
 ## Key outputs per sample
 
-Everything a run writes goes under `<outdir>/<sample_id>/`, so several samples can share one `--outdir`. For a `bacterial-assembly` run:
+Everything a run writes goes under `<outdir>/<sample_id>/`, so several samples can share one `--outdir`. Each assembly run gets its own folder, `assembly/<run_name>/`, named after the assembler unless you set `--run_name`, so you can run several assemblers on one sample and compare them. For a `bacterial-assembly` run:
 
-| Path under `<outdir>/<sample_id>/` | Contents |
+| Path under `<outdir>/<sample_id>/assembly/<run_name>/` | Contents |
 |---|---|
 | `01_assembly/` | De novo assembly (`assembly.contigs.fasta`, and `assembly_info.txt` for Flye) |
 | `02_polish/01_racon/` | Racon-polished intermediates |

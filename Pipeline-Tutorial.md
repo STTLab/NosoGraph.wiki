@@ -144,7 +144,7 @@ path/to/data/reads/
 └── sample_1_R2.fastq.gz        # Illumina short reads R2
 ```
 
-Use a `sample_id` that matches the `Samples.csv` you will load into the graph — here `BAC_S001`, which the bundled `example/csv/Samples.csv` already links to specimen `SP003`. The `sample_id` both puts every output under `<outdir>/BAC_S001/` and namespaces contig IDs as `BAC_S001:contig_1`, `BAC_S001:contig_2`, … so they stay globally unique across samples.
+Use a `sample_id` that matches the `Samples.csv` you will load into the graph — here `BAC_S001`, which the bundled `example/csv/Samples.csv` already links to specimen `SP003`. The `sample_id` puts every output under `<outdir>/BAC_S001/`. Each assembly run goes one level deeper, in `assembly/<run_name>/`, where `--run_name` defaults to the assembler (`flye` here). Together they namespace the IDs: the assembly is `BAC_S001_flye` and its contigs `BAC_S001:flye:contig_1`, `BAC_S001:flye:contig_2`, … so they stay globally unique across samples and across assemblies of one sample.
 
 ---
 
@@ -214,7 +214,7 @@ A separate pipeline (`nosograph kraken2-classify`, i.e. `--pipeline kraken2-clas
 sample's long reads against a pre-built Kraken2 database, to estimate what the reads are and to
 screen for contaminants, and records the result in the knowledge graph — in a **single**
 Nextflow run. The vendored `kraken2-classify` module (`modules/vendor/kraken2-classify/`)
-produces the Kraken2 report; `KRAKEN2_KG_EXPORT` turns it into the `kg/` CSVs.
+produces the Kraken2 report; `KRAKEN2_KG_EXPORT` turns it into the `kraken2/kg/` CSVs.
 
 ```bash
 ./nosograph kraken2-classify \
@@ -227,8 +227,8 @@ produces the Kraken2 report; `KRAKEN2_KG_EXPORT` turns it into the `kg/` CSVs.
 
 `--kraken2_db` must point at a Kraken2 DB directory containing `hash.k2d`, `opts.k2d`, and
 `taxo.k2d`. Kraken2 loads the whole DB into RAM, so size the request to the DB (`--kraken2_mem`,
-default `64 GB`; raise for the full Standard DB). Outputs land in `results/sample_1/`:
-`kraken2/sample_1.kraken2.report.txt` plus `kg/` (`taxonomic_classification.csv`,
+default `64 GB`; raise for the full Standard DB). Outputs land in `results/sample_1/kraken2/`:
+`sample_1.kraken2.report.txt` plus `kg/` (`taxonomic_classification.csv`,
 `kraken2_reads.csv`). Only species (rank `S`) and genus (`G`) rows are kept, and they are carried
 as a `taxa_json` QC blob on the `TaxonomicClassification` node — **not** as `Organism` nodes,
 because Kraken2 output is an untrusted per-run classification and isn't meant to be traversed in
@@ -328,24 +328,26 @@ Resume reuses cached completed steps — only the failed/remaining steps re-run.
 
 ## 10. Inspect the outputs
 
-After a successful run, everything for the sample is under `results/BAC_S001/`:
+After a successful run, everything for this assembly is under `results/BAC_S001/assembly/flye/`:
 
 ```
 results/
 └── BAC_S001/
-    ├── 01_assembly/
-    │   ├── assembly.contigs.fasta        # de novo assembly
-    │   └── assembly_info.txt             # contig length / coverage / circularity (Flye)
-    ├── 02_polish/
-    │   ├── 01_racon/                     # Racon-polished intermediates
-    │   └── 02_pilon/                     # Pilon-polished assembly (hybrid only)
-    ├── checkm2_results/
-    │   └── quality_report.tsv            # CheckM2 completeness / contamination
-    └── kg/                               # Neo4j-ready CSVs ← import these
-        ├── sample.csv
-        ├── assembly.csv
-        ├── biodata_files.csv
-        └── contigs.csv
+    └── assembly/
+        └── flye/                             # --run_name (default: the assembler)
+            ├── 01_assembly/
+            │   ├── assembly.contigs.fasta    # de novo assembly
+            │   └── assembly_info.txt         # contig length / coverage / circularity (Flye)
+            ├── 02_polish/
+            │   ├── 01_racon/                 # Racon-polished intermediates
+            │   └── 02_pilon/                 # Pilon-polished assembly (hybrid only)
+            ├── checkm2_results/
+            │   └── quality_report.tsv        # CheckM2 completeness / contamination
+            └── kg/                           # Neo4j-ready CSVs ← import these
+                ├── sample.csv
+                ├── assembly.csv
+                ├── biodata_files.csv
+                └── contigs.csv
 ```
 
 With `--blast_db`, the QUAST, CheckM2 and BLAST step also adds `quast_results/`, `blast/` and `versions/` beside these.
@@ -353,10 +355,13 @@ With `--blast_db`, the QUAST, CheckM2 and BLAST step also adds `quast_results/`,
 Spot-check the assembly and the KG bundle:
 
 ```bash
-grep -c "^>" results/BAC_S001/01_assembly/assembly.contigs.fasta   # number of contigs
-column -s, -t results/BAC_S001/kg/contigs.csv | head               # contig table
-cat results/BAC_S001/checkm2_results/quality_report.tsv            # CheckM2 metrics
+run=results/BAC_S001/assembly/flye
+grep -c "^>" $run/01_assembly/assembly.contigs.fasta   # number of contigs
+column -s, -t $run/kg/contigs.csv | head               # contig table
+cat $run/checkm2_results/quality_report.tsv            # CheckM2 metrics
 ```
+
+To compare assemblers on the same sample, run another one into the same `--outdir`, e.g. `./nosograph assembly unicycler --sample_id BAC_S001 ...`. It lands in `results/BAC_S001/assembly/unicycler/` beside the Flye run, with its own `kg/`. For two runs of the same assembler, give one a different `--run_name`.
 
 The `kg/` CSVs are what you copy into Neo4j in the next page. Continue to the **[Knowledge graph Tutorial](Knowledge-graph-Tutorial)**.
 
@@ -381,7 +386,7 @@ while IFS=, read -r sid long r1 r2; do
 done < samples.csv
 ```
 
-Each sample lands in its own `results/<sample_id>/`, and its `kg/` folder is ready to copy into Neo4j's import directory under a matching `<sample_id>/` subfolder.
+Each sample lands in its own `results/<sample_id>/assembly/flye/`, and its `kg/` folder is ready to copy into Neo4j's import directory at the matching `<sample_id>/assembly/flye/kg/` path.
 
 ---
 
