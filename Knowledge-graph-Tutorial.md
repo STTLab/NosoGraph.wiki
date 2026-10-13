@@ -120,7 +120,7 @@ Open the **LOAD DATA** queries in sequence. Steps **01–09** load the clinical/
 
 > Step 11 is what stitches the genomic data onto the clinical backbone: it connects the pipeline's `Sample` to the clinical `Specimen` (so `Sample.sample_id` must match a `specimen_id` mapping in your `Samples.csv`). In the bundled example, `BAC_S001` → `SP003`.
 
-> **kraken2-classify (steps 17–18)** apply only to samples run through the `kraken2-classify` pipeline. They load the per-sample `kg/` CSVs (`taxonomic_classification.csv`, `meta_reads.csv`) — replace `<sample_id>` in the `file:///` paths as usual. The `:TaxonomicClassification` ProcessRun subtype is a **public NosoGraph extension** (not in the core lib schema), built on the generic `ProcessRun` pattern and keyed on `process_run_id`. The identified taxa are **not** modelled as `Organism` nodes — Kraken2 output is an untrusted, per-run classification (produced before the curated DB is built) and isn't a graph query target, so it would pollute the curated `Organism` vocabulary. Instead they are stored as a single JSON-string property `taxa_json` on the `TaxonomicClassification` node (sorted by abundance, with an adaptive z-score `"Other"` bucket); unpack it with `apoc.convert.fromJsonList`. Step 18's row is header-only when the run had no `--long_reads`.
+> **kraken2-classify (steps 17–18)** apply only to samples run through the `kraken2-classify` pipeline. They load the per-sample `kg/` CSVs (`taxonomic_classification.csv`, `kraken2_reads.csv`) — replace `<sample_id>` in the `file:///` paths as usual. The `:TaxonomicClassification` ProcessRun subtype is a **public NosoGraph extension** (not in the core lib schema), built on the generic `ProcessRun` pattern and keyed on `process_run_id`. The identified taxa are **not** modelled as `Organism` nodes — Kraken2 output is an untrusted, per-run classification (produced before the curated DB is built) and isn't a graph query target, so it would pollute the curated `Organism` vocabulary. Instead they are stored as a single JSON-string property `taxa_json` on the `TaxonomicClassification` node (sorted by abundance, with an adaptive z-score `"Other"` bucket); unpack it with `apoc.convert.fromJsonList`. Step 18's row is header-only when the run had no `--long_reads`.
 
 ---
 
@@ -176,9 +176,9 @@ RETURN f.locus_tag AS gene, count(v) AS variants,
 ORDER BY variants DESC;
 ```
 
-### 7.6 Pathogens detected per sample (kraken2-classify)
+### 7.6 Read identity per sample (Kraken2)
 
-A read-set QC glance: unpack each sample's `taxa_json` blob (species `S` + genus `G`, plus an
+A read identity and contaminant check: unpack each sample's `taxa_json` blob (species `S` + genus `G`, plus an
 `"Other"` bucket) into rows, ranked by abundance. This needs the [APOC](https://neo4j.com/labs/apoc/)
 plugin (bundled with Neo4j Desktop):
 

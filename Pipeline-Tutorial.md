@@ -1,4 +1,4 @@
-> **Applies to:** NosoGraph **v0.3.x** (current: `0.3.0-rc.1`). See the **[Changelog](Changelog)** for what changed in each version. Older versions used `--pipeline metagenomics` where this page now shows `--pipeline kraken2-classify`.
+> **Applies to:** NosoGraph **v0.3.x** (current: `0.3.0-rc.1`). See the **[Changelog](Changelog)** for what changed in each version. Older versions used a different `--pipeline` name for the Kraken2 pipeline; the Changelog lists it.
 
 This page walks through a complete first-time setup on a fresh Linux machine, from installing prerequisites through running the NosoGraph bacterial-assembly pipeline on a real long-read sample and producing the per-sample `kg/` knowledge-graph CSVs.
 
@@ -150,7 +150,9 @@ Use a `sample_id` that matches the `Samples.csv` you will load into the graph �
 
 ## 8. Run the pipeline
 
-Assemblies are run with the [`nosograph` command](https://github.com/STTLab/NosoGraph#the-nosograph-command) from the repo root: `./nosograph assembly <assembler> ...`. It sets `--pipeline` and `--assembler` from the assembler you name and passes everything else to `nextflow run`, so `./nosograph assembly flye ...` is the same as `nextflow run main.nf --assembler flye ...`. Add `--dry-run` to print the `nextflow run` command instead, or run `./nosograph assembly --help` for details.
+Pipelines are run with the [`nosograph` command](https://github.com/STTLab/NosoGraph#the-nosograph-command) from the repo root: `./nosograph assembly <assembler> ...` or `./nosograph kraken2-classify ...`. It sets `--pipeline` (and `--assembler`) for you and passes everything else to `nextflow run`, so `./nosograph assembly flye ...` is the same as `nextflow run main.nf --assembler flye ...`. Add `--dry-run` to print the `nextflow run` command instead, or run `./nosograph assembly --help` for details.
+
+> **Database paths once per installation.** Copy `.env.example` to `.env` next to the `nosograph` script (e.g. `/opt/NosoGraph/.env`) and set `checkm2_db`, `blast_db` and `kraken2_db` there, one `parameter=value` per line. `nosograph` adds them to every run unless you pass that parameter yourself, and `--<parameter> false` turns one off for a run (e.g. `--blast_db false`). `.env` is gitignored, and plain `nextflow run` doesn't read it.
 
 ### Option A — Hybrid assembly with Flye (long + short reads)
 
@@ -206,17 +208,16 @@ Unicycler runs a **hybrid** assembly when both `--read1` and `--read2` are given
 
 Racon and Pilon still run on Unicycler's output by default. Add `--racon_iter 0 --pilon_iter 0` to keep Unicycler's own polished assembly. `--unicycler_mode` is `conservative`, `normal` (default) or `bold`: bolder modes join more of the graph at a higher risk of misassembly.
 
-### Option D — Metagenomics (pathogen identification)
+### Option D — Read identity and contaminant screening (Kraken2)
 
-A separate pipeline (`--pipeline kraken2-classify`) classifies long reads against a pre-built
-Kraken2 database and exports a high-level, pathogen-ID knowledge graph — in a **single**
+A separate pipeline (`nosograph kraken2-classify`, i.e. `--pipeline kraken2-classify`) classifies a
+sample's long reads against a pre-built Kraken2 database, to estimate what the reads are and to
+screen for contaminants, and records the result in the knowledge graph — in a **single**
 Nextflow run. The vendored `kraken2-classify` module (`modules/vendor/kraken2-classify/`)
-produces the Kraken2 report; `META_KG_EXPORT` turns it into the `kg/` CSVs. It has no
-`nosograph` subcommand yet, so run it with `nextflow run`:
+produces the Kraken2 report; `KRAKEN2_KG_EXPORT` turns it into the `kg/` CSVs.
 
 ```bash
-nextflow run main.nf \
-    --pipeline    kraken2-classify \
+./nosograph kraken2-classify \
     --sample_id   sample_1 \
     --long_reads  path/to/data/reads/sample_1_long.fastq.gz \
     --kraken2_db  /data/k2_standard \
@@ -228,14 +229,14 @@ nextflow run main.nf \
 `taxo.k2d`. Kraken2 loads the whole DB into RAM, so size the request to the DB (`--kraken2_mem`,
 default `64 GB`; raise for the full Standard DB). Outputs land in `results/sample_1/`:
 `kraken2/sample_1.kraken2.report.txt` plus `kg/` (`taxonomic_classification.csv`,
-`meta_reads.csv`). Only species (rank `S`) and genus (`G`) rows are kept, and they are carried
+`kraken2_reads.csv`). Only species (rank `S`) and genus (`G`) rows are kept, and they are carried
 as a `taxa_json` QC blob on the `TaxonomicClassification` node — **not** as `Organism` nodes,
 because Kraken2 output is an untrusted per-run classification and isn't meant to be traversed in
 the graph. The blob is sorted by abundance and pre-filtered by an adaptive z-score bucket:
 low-abundance taxa (z below `--kraken2_z_min`, default `-1.0`) fold into a single `"Other"` row;
 filtering is skipped when there are fewer than `--kraken2_min_taxa` (default `3`) taxa. See the
 **[Knowledge graph Tutorial](Knowledge-graph-Tutorial)** for loading the taxonomic-classification
-subgraph (LOAD DATA steps 17–18 and the *Pathogens detected per sample* query).
+subgraph (LOAD DATA steps 17–18 and the *Read identity per sample (Kraken2)* query).
 
 ### Parameters
 
