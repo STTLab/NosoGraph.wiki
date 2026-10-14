@@ -105,10 +105,11 @@ Expected:
 [PROCESS] BACTERIAL_ASSEMBLY:ASSEMBLY_CANU (1)
 [PROCESS] BACTERIAL_ASSEMBLY:RACON_POLISH (1)
 [PROCESS] BACTERIAL_ASSEMBLY:PILON_POLISH (1)
+[PROCESS] ASSEMBLY_QC:QUAST (1)
 [PROCESS] BACTERIAL_ASSEMBLY:CHECKM2 (1)
 [PROCESS] KG_EXPORT (BAC_S001)
 
-[SUCCESS] completed=5 failed=0 cached=0
+[SUCCESS] completed=6 failed=0 cached=0
 ```
 
 `canu`, `flye` and `unicycler` all wire correctly. If you only want to confirm wiring, you can stop here.
@@ -341,8 +342,10 @@ results/
             ├── 02_polish/
             │   ├── 01_racon/                 # Racon-polished intermediates
             │   └── 02_pilon/                 # Pilon-polished assembly (hybrid only)
+            ├── quast_results/                # QUAST assembly statistics (report.tsv, report.html, …)
             ├── checkm2_results/
             │   └── quality_report.tsv        # CheckM2 completeness / contamination
+            ├── versions/                     # tool versions (quast.txt; blast.txt with --blast_db)
             └── kg/                           # Neo4j-ready CSVs ← import these
                 ├── sample.csv
                 ├── assembly.csv
@@ -350,7 +353,7 @@ results/
                 └── contigs.csv
 ```
 
-With `--blast_db`, the QUAST, CheckM2 and BLAST step also adds `quast_results/`, `blast/` and `versions/` beside these.
+With `--blast_db`, BLAST also adds `blast/` (all hits and the best hit per contig) beside these.
 
 Spot-check the assembly and the KG bundle:
 

@@ -23,6 +23,7 @@ flowchart TD
     ASM --> RACON["Racon ×N<br/>long-read polishing"]
     RACON --> PILON["Pilon ×N<br/>short-read polishing<br/>(hybrid only)"]
     PILON --> CHECKM2["CheckM2<br/>completeness / contamination"]
+    PILON --> QUAST["QUAST<br/>assembly statistics"]
 
     PILON --> KG["kg_export.py<br/>Neo4j CSVs"]
     CHECKM2 --> KG
