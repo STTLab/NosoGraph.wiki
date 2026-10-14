@@ -152,7 +152,7 @@ Use a `sample_id` that matches the `Samples.csv` you will load into the graph â€
 
 Pipelines are run with the [`nosograph` command](https://github.com/STTLab/NosoGraph#the-nosograph-command) from the repo root: `./nosograph assembly <assembler> ...` or `./nosograph kraken2-classify ...`. It sets `--pipeline` (and `--assembler`) for you and passes everything else to `nextflow run`, so `./nosograph assembly flye ...` is the same as `nextflow run main.nf --assembler flye ...`. Add `--dry-run` to print the `nextflow run` command instead, or run `./nosograph assembly --help` for details.
 
-> **Database paths once per installation.** Copy `.env.example` to `.env` next to the `nosograph` script (e.g. `/opt/NosoGraph/.env`) and set `checkm2_db`, `blast_db` and `kraken2_db` there, one `parameter=value` per line. `nosograph` adds them to every run unless you pass that parameter yourself, and `--<parameter> false` turns one off for a run (e.g. `--blast_db false`). `.env` is gitignored, and plain `nextflow run` doesn't read it.
+> **Profile and database paths once per installation.** Copy `.env.example` to `.env` next to the `nosograph` script (e.g. `/opt/NosoGraph/.env`) and set `checkm2_db`, `blast_db` and `kraken2_db` there, one `parameter=value` per line; `profile=<name>` (e.g. `profile=slurm`) sets the default `-profile`. `nosograph` adds them to every run unless you pass them yourself: a `-profile` on the command line replaces the default one, and `--<parameter> false` turns a parameter off for a run (e.g. `--blast_db false`). `.env` is gitignored, and plain `nextflow run` doesn't read it.
 
 ### Option A â€” Hybrid assembly with Flye (long + short reads)
 
