@@ -99,7 +99,7 @@ Expect `[SUCCESS] completed=20 failed=0` with the defaults: 12 `AUTOCYCLER_ASSEM
 
 Drop `--checkm2_db` to skip CheckM2; add `--blast_db /data/blast/nt` for per-contig identification.
 
-These commands use the [`nosograph` command](https://github.com/STTLab/NosoGraph#the-nosograph-command) from the repo root. `./nosograph assembly autocycler` sets `--pipeline autocycler` and passes everything else to `nextflow run`. To choose the assemblers, list them after `autocycler`: `./nosograph assembly autocycler,flye,raven,canu ...` is the same as `--assemblers flye,raven,canu`. The plain Nextflow form, `nextflow run main.nf --pipeline autocycler ...`, still works.
+These commands use the [`nosograph` command](https://github.com/STTLab/NosoGraph#the-nosograph-command) from the repo root. `./nosograph assembly autocycler` sets `--pipeline autocycler` and passes everything else to `nextflow run`. To choose the assemblers, pass `--assemblers`: `./nosograph assembly autocycler --assemblers flye,raven,canu ...`. Listing them after `autocycler` does the same: `./nosograph assembly autocycler,flye,raven,canu ...`. Use one form or the other, not both. The plain Nextflow form, `nextflow run main.nf --pipeline autocycler ...`, still works.
 
 > **Always pass `--threads`.** NosoGraph's global default is `1`, which makes every assembly job single-threaded.
 
@@ -132,7 +132,7 @@ The result, `results/demo/assembly/autocycler/01_assembly/autocycler_out/consens
 | `--run_name` | Names the run's folder, `<outdir>/<sample_id>/assembly/<run_name>/`, and its assembly and contig IDs. Set it to keep two Autocycler runs (e.g. different stacks) of one sample | `autocycler` |
 | `--long_reads` | Long-read FASTQ (gzipped or plain) | **required** |
 | `--genome_size` | e.g. `5.5m`, `242000`. If unset, it is estimated from the reads (an extra step). | estimated |
-| `--assemblers` | Comma-separated assembler stack; see [Choosing assemblers](#choosing-assemblers). With `nosograph`, name it after `autocycler,` instead. | `flye,miniasm,raven` |
+| `--assemblers` | Comma-separated assembler stack; see [Choosing assemblers](#choosing-assemblers). With `nosograph`, you can also name it after `autocycler,`. | `flye,miniasm,raven` |
 | `--subsample_count` | Number of read subsamples | `4` |
 | `--threads` | Threads per job | `1` (NosoGraph global) |
 | `--outdir` | Output directory; each sample goes in `<outdir>/<sample_id>/` | `results` |
@@ -155,7 +155,7 @@ Rather than long command lines, you can keep settings in a config file and pass 
     --sample_id BAC_S001 --long_reads /data/reads/BAC_S001.fastq.gz --outdir results
 ```
 
-Plain `nosograph assembly autocycler` uses the `assemblers` set in the file; naming a stack on the command line (`autocycler,flye,canu`) overrides it. Choose the engine with `-profile`, and set a SLURM partition as `process.queue` in the file. Neither `params.engine` nor `params.queue` takes effect from a `-c` file.
+Plain `nosograph assembly autocycler` uses the `assemblers` set in the file; a stack on the command line (`--assemblers flye,canu` or `autocycler,flye,canu`) overrides it. Choose the engine with `-profile`, and set a SLURM partition as `process.queue` in the file. Neither `params.engine` nor `params.queue` takes effect from a `-c` file.
 
 ---
 
@@ -183,7 +183,7 @@ These are installed in the pipeline's environment (conda env and container image
 | Better plasmid recovery | `flye,miniasm,raven,canu` | 16 |
 | Closest to Autocycler's own automated script | `canu,flye,miniasm,raven,plassembler` + the assemblers below | 20+ |
 
-With `nosograph`, put the stack after `autocycler,`, e.g. `./nosograph assembly autocycler,flye,miniasm,raven,canu ...`.
+With `nosograph`, pass the stack as `--assemblers`, e.g. `./nosograph assembly autocycler --assemblers flye,miniasm,raven,canu ...`, or put it after `autocycler,`: `./nosograph assembly autocycler,flye,miniasm,raven,canu ...`.
 
 ### Assemblers Autocycler supports but this pipeline does not install
 
